@@ -1,0 +1,10 @@
+{
+  "name": "cripto-scan",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test testes/",
+    "montar": "node scripts/montar.mjs",
+    "servir": "node scripts/servir.mjs"
+  }
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { carregarCotacoes } from './precos.js';
-import { priceOn, valuate } from './engine.js';
+import { carregarCotacoes } from '../site/precos.js';
+import { priceOn, valuate } from '../site/engine.js';
 
 // Preços FICTÍCIOS de exemplo; nenhum teste usa a rede.
 const BINANCE = 'https://data-api.binance.vision/api/v3';

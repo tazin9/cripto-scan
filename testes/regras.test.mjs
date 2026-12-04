@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OPERACOES, camposDe, lerValor, montarRegistro, mudarEstado } from './regras.js';
-import { linhasDeTransacoes } from './dados.js';
-import { parseTransacoes } from './engine.js';
+import { OPERACOES, camposDe, lerValor, montarRegistro, mudarEstado } from '../site/regras.js';
+import { linhasDeTransacoes } from '../site/dados.js';
+import { parseTransacoes } from '../site/engine.js';
 
 // Dados FICTÍCIOS de exemplo.
 const ctx = { carteiraId:'c', temComprovante:false, agora:'2026-12-04T12:00:00', gerarId:() => 'x1' };

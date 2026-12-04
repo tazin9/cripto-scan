@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { caminhoDoPedido, criarServidor } from './servir.mjs';
+import { caminhoDoPedido, criarServidor } from '../scripts/servir.mjs';
 
 const raiz = resolve(tmpdir(), 'raiz');
 

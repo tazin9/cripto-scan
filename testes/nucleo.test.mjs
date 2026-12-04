@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { atender, DOMINIO_INTERNO } from './nucleo.js';
-import { DOMINIO_INTERNO as DO_SITE } from '../../../app/usuarios.js';
-import { CDN_SUPABASE } from '../../../app/login.js';
+import { atender, DOMINIO_INTERNO } from '../supabase/functions/usuarios/nucleo.js';
+import { DOMINIO_INTERNO as DO_SITE } from '../site/usuarios.js';
+import { CDN_SUPABASE } from '../site/login.js';
 
 // Dados FICTÍCIOS.
 const SENHA = 'senha-ficticia-123';
@@ -272,7 +272,7 @@ test('erro inesperado vira 500 sem detalhes', async () => {
 test('site e função usam o mesmo domínio interno e a mesma versão do supabase-js', () => {
   assert.equal(DOMINIO_INTERNO, DO_SITE);
   const versao = CDN_SUPABASE.match(/supabase-js@([\d.]+)/)[1];
-  const usadas = [...readFileSync(new URL('./index.ts', import.meta.url), 'utf8').matchAll(/npm:@supabase\/supabase-js@([^/'"]+)/g)].map((m) => m[1]);
+  const usadas = [...readFileSync(new URL('../supabase/functions/usuarios/index.ts', import.meta.url), 'utf8').matchAll(/npm:@supabase\/supabase-js@([^/'"]+)/g)].map((m) => m[1]);
   assert.ok(usadas.length >= 1);
   assert.deepEqual([...new Set(usadas)], [versao]);
 });

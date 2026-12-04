@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarRepositorioSupabase } from './repositorio-supabase.js';
-import { montarRegistro } from './regras.js';
+import { criarRepositorioSupabase } from '../site/repositorio-supabase.js';
+import { montarRegistro } from '../site/regras.js';
 
 // Dados FICTÍCIOS de exemplo.
 const CA = '00000000-0000-4000-8000-00000000000a';

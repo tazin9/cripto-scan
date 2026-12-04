@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseNum, parseDate, parseTransacoes, parseCotacoes, computePortfolio, valuate, history,
-} from './engine.js';
+} from '../site/engine.js';
 
 const HEAD = ['Nº ordem', 'Data/Hora', 'Conta', 'Tipo', 'Par', 'Lado', 'Preço', 'Quantidade', 'Total', 'Taxa', 'Moeda da taxa', 'Link do print', 'Obs'];
 // Dados FICTÍCIOS de exemplo, no formato que o get_values devolve (texto pt_BR).

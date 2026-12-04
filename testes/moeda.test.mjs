@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lerCotacaoManual, cotacaoEscolhida, avaliar, historicoNaMoeda } from './moeda.js';
-import { computePortfolio, history, parseTransacoes } from './engine.js';
-import { linhasDeTransacoes } from './dados.js';
+import { lerCotacaoManual, cotacaoEscolhida, avaliar, historicoNaMoeda } from '../site/moeda.js';
+import { computePortfolio, history, parseTransacoes } from '../site/engine.js';
+import { linhasDeTransacoes } from '../site/dados.js';
 
 // Dados e preços FICTÍCIOS de exemplo.
 const base = {

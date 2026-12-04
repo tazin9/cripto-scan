@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatarNumero, linhasDeTransacoes } from './dados.js';
-import { parseTransacoes } from './engine.js';
+import { formatarNumero, linhasDeTransacoes } from '../site/dados.js';
+import { parseTransacoes } from '../site/engine.js';
 
 // Dados FICTÍCIOS de exemplo.
 const base = { id:'1', carteiraId:'c', numOrdem:'ORD-1', dataHora:'2026-01-15T10:30:00', conta:'Binance',

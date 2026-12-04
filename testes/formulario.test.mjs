@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   valoresDoRegistro, montarCorrecoes, pendentes, agoraLocal, erroDoArquivo, medidasReduzidas, imagemGuardada, caminhoDeComprovante,
-} from './formulario.js';
-import { montarRegistro } from './regras.js';
-import { criarRepositorio } from './repositorio-memoria.js';
+} from '../site/formulario.js';
+import { montarRegistro } from '../site/regras.js';
+import { criarRepositorio } from '../site/repositorio-memoria.js';
 
 // Dados FICTÍCIOS de exemplo.
 const agora = '2026-12-04T12:00:00';

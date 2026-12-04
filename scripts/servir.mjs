@@ -1,4 +1,4 @@
-// Servidor de arquivos para teste local: serve app-gerado/ (rode antes node app/montar.mjs). Não monta nada.
+// Servidor de arquivos para teste local: serve site-gerado/ (rode antes node scripts/montar.mjs). Não monta nada.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
@@ -45,6 +45,6 @@ export function criarServidor(raiz) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  criarServidor(fileURLToPath(new URL('../app-gerado/', import.meta.url)))
-    .listen(PORTA, '127.0.0.1', () => console.log(`Servindo app-gerado/ em http://localhost:${PORTA}`));
+  criarServidor(fileURLToPath(new URL('../site-gerado/', import.meta.url)))
+    .listen(PORTA, '127.0.0.1', () => console.log(`Servindo site-gerado/ em http://localhost:${PORTA}`));
 }

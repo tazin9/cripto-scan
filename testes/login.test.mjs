@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modoDaConfig, carregarModo, enderecoDeVolta, mensagemDeLogin, reagirASessao, retornoComFalha, CDN_SUPABASE } from './login.js';
+import { modoDaConfig, carregarModo, enderecoDeVolta, mensagemDeLogin, reagirASessao, retornoComFalha, CDN_SUPABASE } from '../site/login.js';
 
 test('sem configuração, ou vazia, é demonstração', () => {
   for (const config of [null, {}, { SUPABASE_URL: '', SUPABASE_PUBLISHABLE_KEY: '' }]) assert.equal(modoDaConfig(config), null);

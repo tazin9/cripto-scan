@@ -3,7 +3,7 @@
 | Pasta | O que é |
 | --- | --- |
 | `migrations/` | Tabelas, regras de acesso (RLS) e o balde `comprovantes`. |
-| `tests/` | Testes de acesso em SQL (terminam em rollback). |
+| `testes/` | Testes de acesso em SQL (terminam em rollback). |
 | `functions/usuarios/` | Edge Function que cria usuários e redefine senhas. |
 
 ## Função `usuarios`
@@ -31,7 +31,7 @@ Endereços de administradores nunca são criados nem alterados pela função.
 
 ### Usuários sem e-mail
 
-São guardados como `usuario@cripto-scan.invalid`, um domínio que não existe: nenhuma mensagem chega lá, então não há recuperação por e-mail. Quem esquecer a senha pede ao administrador. O domínio está em `functions/usuarios/nucleo.js` e em `app/usuarios.js` (um teste confere se são iguais).
+São guardados como `usuario@cripto-scan.invalid`, um domínio que não existe: nenhuma mensagem chega lá, então não há recuperação por e-mail. Quem esquecer a senha pede ao administrador. O domínio está em `functions/usuarios/nucleo.js` e em `site/usuarios.js` (um teste confere se são iguais).
 
 ## Configuração do Auth
 
@@ -41,7 +41,7 @@ São guardados como `usuario@cripto-scan.invalid`, um domínio que não existe: 
 ## Testes
 
 ```
-node --test supabase/functions/**/*.test.mjs
+node --test testes/nucleo.test.mjs testes/servicos.test.mjs
 ```
 
 Cobrem o núcleo e os serviços com um Supabase falso. `index.ts` roda em Deno e não é coberto por eles.

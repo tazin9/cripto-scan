@@ -1,4 +1,4 @@
-// Copie para app/config.js (fora do Git) e preencha com os dados do seu projeto no Supabase.
+// Copie para site/config.js (fora do Git) e preencha com os dados do seu projeto no Supabase.
 // Só a chave PUBLICÁVEL (sb_publishable_...). A chave secreta nunca vai para o site.
 // Sem config.js, o site abre como demonstração com dados fictícios.
 export const SUPABASE_URL = 'https://SEU-PROJETO.supabase.co';

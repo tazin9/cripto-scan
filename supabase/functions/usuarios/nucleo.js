@@ -1,7 +1,7 @@
 // Gestão de usuários, só para o administrador. Núcleo sem Deno nem Supabase: os serviços entram por fora.
 // Nenhuma resposta traz senha, chave ou o texto de um erro interno; aqui não se registra nada em log.
 
-// O mesmo de app/usuarios.js (um teste confere): usuário sem e-mail vira usuario@<domínio que não existe>.
+// O mesmo de site/usuarios.js (um teste confere): usuário sem e-mail vira usuario@<domínio que não existe>.
 export const DOMINIO_INTERNO = 'cripto-scan.invalid';
 
 const USUARIO = /^[a-z0-9._-]{3,30}$/;

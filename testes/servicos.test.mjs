@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarServicos, lerChave } from './servicos.js';
+import { criarServicos, lerChave } from '../supabase/functions/usuarios/servicos.js';
 
 // Dados e chaves FICTÍCIOS.
 function montar(respostas = {}) {

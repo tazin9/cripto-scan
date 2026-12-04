@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DOMINIO_INTERNO, enderecoDe, aceitaSenha, ehUsuario, nomeDe, semDominio, gerarSenha, validarNovaSenha, mensagemDeTroca } from './usuarios.js';
+import { DOMINIO_INTERNO, enderecoDe, aceitaSenha, ehUsuario, nomeDe, semDominio, gerarSenha, validarNovaSenha, mensagemDeTroca } from '../site/usuarios.js';
 
 test('sem @ é usuário e ganha o domínio interno; com @ é e-mail', () => {
   assert.equal(DOMINIO_INTERNO, 'cripto-scan.invalid');

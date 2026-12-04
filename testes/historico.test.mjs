@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moedasSemPrecoNoHistorico } from './historico.js';
-import { linhasDeTransacoes } from './dados.js';
-import { carregarCotacoes } from './precos.js';
-import { parseTransacoes } from './engine.js';
+import { moedasSemPrecoNoHistorico } from '../site/historico.js';
+import { linhasDeTransacoes } from '../site/dados.js';
+import { carregarCotacoes } from '../site/precos.js';
+import { parseTransacoes } from '../site/engine.js';
 
 // Dados e preços FICTÍCIOS de exemplo.
 const base = {

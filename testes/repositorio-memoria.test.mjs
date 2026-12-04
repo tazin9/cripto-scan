@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarRepositorio, SEMENTE } from './repositorio-memoria.js';
-import { montarRegistro } from './regras.js';
+import { criarRepositorio, SEMENTE } from '../site/repositorio-memoria.js';
+import { montarRegistro } from '../site/regras.js';
 
 // Dados FICTÍCIOS de exemplo.
 const compra = { moeda: 'btc', cotada: 'brl', quantidade: '0,002', preco: '310.000,00', total: '620,00', dataHora: '03/12/2026 10:00' };

@@ -22,19 +22,19 @@ jobs:
         with:
           node-version: 20
       - name: Testes
-        run: node --test dashboard/engine.test.mjs app/*.test.mjs supabase/functions/usuarios/*.test.mjs
+        run: node --test testes/
       - name: Configuração (sem variáveis, publica a demonstração)
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_PUBLISHABLE_KEY" ]; then
-            node -e 'const {SUPABASE_URL:u,SUPABASE_PUBLISHABLE_KEY:k}=process.env; if(!k.startsWith("sb_publishable_")) throw new Error("use a chave publicável"); require("fs").writeFileSync("app/config.js", `export const SUPABASE_URL = ${JSON.stringify(u)};\nexport const SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(k)};\n`)'
+            node -e 'const {SUPABASE_URL:u,SUPABASE_PUBLISHABLE_KEY:k}=process.env; if(!k.startsWith("sb_publishable_")) throw new Error("use a chave publicável"); require("fs").writeFileSync("site/config.js", `export const SUPABASE_URL = ${JSON.stringify(u)};\nexport const SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(k)};\n`)'
           fi
-      - run: node app/montar.mjs
+      - run: node scripts/montar.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: app-gerado
+          path: site-gerado
       - id: deploy
         uses: actions/deploy-pages@v4
