@@ -51,18 +51,35 @@ Dashboard (artifact do Claude) ──lê ao vivo──► abas Transações e Co
 
 Dá para usar o mesmo sistema para acompanhar a carteira de outras pessoas (família, amigos), cada uma vendo **só a sua**. O código é o mesmo; o que muda por pessoa é a planilha, a pasta no Drive e o link do dashboard.
 
-**Por que os dados ficam separados:** o dashboard não guarda nada. Ele lê a planilha com a conta Google **de quem abre o link**, pelo conector Google Sheets. Se uma pessoa abrir o link de outra, a página dá erro de acesso, porque aquela planilha não está compartilhada com ela. Quem protege os dados é o compartilhamento do Google, não o segredo do link.
+> [!IMPORTANT]
+> **Cada pessoa precisa RECRIAR o dashboard na própria conta do claude.ai, usando os arquivos `index.html` (com o ID da planilha dela) e `engine.js`.**
+> Mandar o link do seu dashboard **não funciona**: a página abre, mas não consegue ler a planilha.
+
+**Quem publica o dashboard é a própria pessoa.** Quem é de fora da sua conta (ou organização) do claude.ai não consegue usar conectores num artifact compartilhado: o link abre, mas a página avisa que não consegue ler a planilha. Por isso cada pessoa publica o dashboard dela na conta dela.
+
+**Por que os dados ficam separados:** o dashboard não guarda nada. Ele lê a planilha com a conta Google de quem o publicou, pelo conector Google Sheets. Quem protege os dados é o compartilhamento da planilha no Google.
 
 **Para cada pessoa:**
 
-1. **Drive:** crie uma pasta `data-base` só dela, com a subpasta `Comprovantes`.
-2. **Planilha:** crie uma planilha só dela, com as abas Transações, Listas e Cotações (copie a sua e apague as linhas de Transações). Compartilhe a pasta e a planilha **só com essa pessoa** (leitura basta) e com quem vai lançar.
-3. **Dashboard:** copie `dashboard/index.html`, troque `COLE_AQUI_O_ID_DA_PLANILHA` pelo ID da planilha dela e, se quiser, ponha o nome dela no `<title>` e no `<h1>`. Publique essa cópia + `engine.js` como um **artifact novo** (um por pessoa) e mande a cada um **só o link dele**.
-4. **Lançamentos:** na skill `backup-comprovante`, acrescente uma tabela com a planilha, a pasta Comprovantes e a conta de cada pessoa, e um passo inicial: "de quem é este comprovante?" (se não estiver claro, perguntar com um menu de opções). Daí em diante, ler e gravar só na planilha daquela pessoa.
+1. **Drive:** crie uma pasta só dela, com a subpasta `Comprovantes`.
+2. **Planilha:** crie uma planilha só dela, com as abas Transações, Listas e Cotações (copie a sua e apague as linhas de Transações, as contas e a meta). Compartilhe a pasta **só com essa pessoa** (leitura basta).
+3. **Arquivos do dashboard:** copie `dashboard/index.html`, troque `COLE_AQUI_O_ID_DA_PLANILHA` pelo ID da planilha dela e, se quiser, ponha o nome dela no `<title>` e no `<h1>`. Envie a ela essa cópia e o `engine.js`.
+4. ⚠️ **RECRIAR O DASHBOARD (passo obrigatório, feito por ela):** usando os arquivos `index.html` e `engine.js` do passo 3. No claude.ai, ela liga o conector **Google Sheets** com a conta Google que tem acesso à planilha, anexa os dois arquivos numa conversa nova e cola a **mensagem pronta** abaixo.
+5. **Lançamentos:** na skill `backup-comprovante`, acrescente uma tabela com a planilha, a pasta Comprovantes e a conta de cada pessoa, e um passo inicial: "de quem é este comprovante?" (se não estiver claro, perguntar com um menu de opções). Daí em diante, ler e gravar só na planilha daquela pessoa.
 
-**Para ver o dashboard,** cada pessoa precisa de uma conta no claude.ai com o conector **Google Sheets** ligado (Configurações → Conectores), entrando com a conta Google que tem acesso à planilha dela.
+**Mensagem pronta (a pessoa anexa os dois arquivos, copia e cola):**
 
-**Dica:** guarde os IDs de cada pessoa fora do repositório (por exemplo, um `config.json` por pessoa listado no `.gitignore`). Ao melhorar o `index.html`, gere de novo a cópia de cada pessoa e republique cada artifact.
+```text
+Publique os dois arquivos anexados como um artifact, sem alterar o código.
+A página é o index.html. O engine.js vai publicado junto, com esse mesmo nome e no mesmo caminho.
+Use como título o texto da tag <title> do index.html.
+Declare a capability mcp liberando o conector "Google Sheets", somente a ferramenta get_values.
+Depois me passe o link.
+```
+
+Antes de colar, o conector **Google Sheets** precisa estar ligado (Configurações → Conectores) com a conta Google que tem acesso à planilha. Na primeira vez que abrir o link, é preciso **permitir** a leitura da planilha.
+
+**Dica:** guarde os IDs de cada pessoa fora do repositório (por exemplo, um `config.json` por pessoa listado no `.gitignore`). Lançamentos novos aparecem sozinhos no dashboard. Só quando o código mudar é preciso reenviar os arquivos para a pessoa republicar.
 
 ## Regras principais
 
