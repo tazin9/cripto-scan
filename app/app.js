@@ -4,6 +4,8 @@ import { linhasDeTransacoes } from './dados.js';
 import { criarRepositorio } from './repositorio-memoria.js';
 import { carregarCotacoes } from './precos.js';
 import { moedasSemPrecoNoHistorico } from './historico.js';
+import { ehPendente, imagemGuardada } from './formulario.js';
+import { abrirNovaTransacao, abrirCorrecao, verComprovante, desenharFila } from './telas-envio.js';
 
 // Só o acesso a localStorage já pode lançar (cookies bloqueados, iframe isolado).
 function armazenamentoDoNavegador() {
@@ -19,7 +21,7 @@ export const estado = { repo: criarRepositorio({ armazenamento }), carteiraId: n
 
 const $ = (id) => document.getElementById(id);
 // Tudo que vem dos registros e dos avisos passa por aqui antes de virar HTML.
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const preferencias = {
   ler(chave, padrao) {
@@ -230,7 +232,7 @@ function desenharGrafico() {
 // ---- lista de transações ----
 const SELOS = { em_revisao: () => 'Em revisão', aguardando_leitura: () => 'Aguardando leitura', recusada: (r) => `Recusada: ${r.motivo ?? ''}` };
 
-function descrever(r) {
+export function descrever(r) {
   const [base, cotada = ''] = String(r.par ?? '').split('/');
   if (!r.tipo) return 'Comprovante enviado';
   if (r.tipo === 'Depósito' || r.tipo === 'Saque') return `${r.tipo} de ${qty(r.quantidade, base)} ${base}`;
@@ -239,14 +241,16 @@ function descrever(r) {
 }
 
 // Data como no comprovante: só rearranja o texto, sem fuso.
-function quando(dataHora) {
+export function quando(dataHora) {
   if (!dataHora) return 'sem data';
   const [data, hora = ''] = String(dataHora).split('T');
   return `${data.split('-').reverse().join('/')} ${hora.slice(0, 5)}`;
 }
 
-function comprovante(r) {
+export function linkDoComprovante(r) {
   const c = String(r.comprovante ?? '');
+  // Imagem guardada abre na própria tela: o navegador não navega para data:.
+  if (imagemGuardada(c)) return `<button type="button" class="link" data-ver="${esc(r.id)}">comprovante</button>`;
   if (/^https:\/\//.test(c)) return `<a href="${esc(c)}" target="_blank" rel="noopener noreferrer">comprovante</a>`;
   return `<span class="d">${c ? 'com comprovante' : 'sem comprovante'}</span>`;
 }
@@ -260,7 +264,8 @@ function desenharTransacoes(registros) {
   $('tx').innerHTML = lista.length ? lista.map((r) => {
     const selo = Object.hasOwn(SELOS, r.estado) ? `<span class="selo ${esc(r.estado)}">${esc(SELOS[r.estado](r))}</span>` : '';
     const detalhes = [r.numOrdem ? `Nº ${r.numOrdem}` : '', r.obs].filter(Boolean).join(' · ');
-    return `<div class="tx-linha"><span class="d">${esc(quando(r.dataHora))}</span><span>${esc(descrever(r))}${selo}<small>${esc(detalhes)}</small></span>${comprovante(r)}</div>`;
+    const corrigir = estado.admin || ehPendente(r) ? `<button type="button" class="link" data-corrigir="${esc(r.id)}">Corrigir</button>` : '';
+    return `<div class="tx-linha"><span class="d">${esc(quando(r.dataHora))}</span><span>${esc(descrever(r))}${selo}<small>${esc(detalhes)}</small>${corrigir}</span>${linkDoComprovante(r)}</div>`;
   }).join('') : '<div class="empty">Nenhuma transação lançada.</div>';
 }
 
@@ -298,7 +303,7 @@ export async function redesenhar() {
     // Os registros aparecem já; os preços entram quando chegarem.
     tela = { carteira, registros, txs, invalidas: invalid, cot: null, avisos: [], hora: '', ...antes };
     desenhar();
-    // Tarefa 6: aqui a fila de revisão é desenhada em $('fila') quando estado.admin.
+    desenharFila($('fila')); // some sozinha quando não é administrador
 
     const resultado = { ...(await buscarCotacoes(pedido)), hora: agoraHM() };
     ultimasCotacoes.set(chave, resultado);
@@ -312,13 +317,21 @@ export async function redesenhar() {
     for (const id of ['f-pat', 'f-apo', 'f-luc']) figura(id, '—');
     for (const id of ['f-pat-s', 'f-luc-s']) legenda(id, '');
     for (const id of ['tab', 'pie', 'chart', 'tx', 'fees', 'foot']) $(id).innerHTML = '';
-    $('btc').hidden = $('revisao').hidden = true;
+    $('btc').hidden = $('revisao').hidden = $('fila').hidden = true;
     notas([`⚠ Não consegui montar a carteira. ${esc(e?.message)}`]);
   }
 }
 
 // ---- controles ----
 function ligarControles() {
+  $('nova').onclick = abrirNovaTransacao;
+  $('tx').onclick = (e) => {
+    const { ver, corrigir } = e.target.dataset ?? {};
+    const registro = tela?.registros.find((r) => r.id === (ver ?? corrigir));
+    if (!registro) return;
+    if (ver) verComprovante(registro.comprovante);
+    else abrirCorrecao(registro);
+  };
   $('carteira').onchange = (e) => {
     estado.carteiraId = e.target.value;
     preferencias.gravar('carteira', estado.carteiraId);
@@ -348,7 +361,7 @@ function ligarControles() {
   new ResizeObserver(desenharGrafico).observe($('chart'));
 }
 
-// Sem await no topo do módulo: telas-envio.js (Tarefa 6) vai importar este arquivo de volta.
+// Sem await no topo do módulo: telas-envio.js importa este arquivo de volta.
 async function iniciar() {
   ligarControles();
   const carteiras = await estado.repo.carteiras();

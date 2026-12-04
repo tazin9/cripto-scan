@@ -81,6 +81,33 @@ th:first-child,td:first-child{text-align:left;font-weight:600}
 .selo.recusada{color:var(--down);border-color:currentColor}
 .foot{color:var(--mute);font-size:13px;padding-block:24px 40px}
 .empty{color:var(--mute);padding:24px 0}
+button:not(summary){cursor:pointer}
+.acoes button,.botoes button,.opcoes button,.dlg-topo button,#ver>button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+button.principal.principal{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+button.link{font:inherit;font-weight:600;color:var(--btc);background:none;border:0;padding:4px 0;text-decoration:underline;justify-self:start}
+dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px 20px 20px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.55)}
+.dlg-topo{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}
+h2{font-size:20px;margin:0 0 6px}
+.opcoes{display:grid;gap:8px}
+.botoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.campo{display:grid;gap:4px;margin-top:12px;font-size:15px;font-weight:600}
+.campo i{font-style:normal;font-weight:400;color:var(--mute)}
+.campo input,.campo select{font:inherit;font-weight:400;font-size:16px;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.campo input[aria-invalid]{border-color:var(--down)}
+.dica{font-size:13px;font-weight:400;color:var(--mute);margin:4px 0 0}
+.erro{color:var(--down);font-size:14px;font-weight:600;margin:0;overflow-wrap:anywhere}
+.item{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:10px}
+.item-dados{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start;overflow-wrap:anywhere}
+.item-dados>div{flex:1 1 14em}
+.item-dados>span{white-space:nowrap}
+.item-dados small{display:block;color:var(--mute);font-size:13px}
+.item-dados .d{color:var(--mute);font-variant-numeric:tabular-nums}
+.miniatura{flex:none;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
+.miniatura img{display:block;width:72px;height:72px;object-fit:cover}
+#ver{width:auto;max-width:calc(100vw - 24px)}
+#ver img{display:block;max-width:100%;max-height:75dvh;margin:12px auto 0}
 @media(max-width:600px){.pie{grid-template-columns:1fr}.pie svg{max-width:240px;margin:0 auto}.btc{grid-template-columns:1fr}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:400}.stack td:first-child{font-size:17px}.stack td:first-child::before{content:none}.tx-linha{grid-template-columns:minmax(0,1fr) auto}.tx-linha .d{grid-column:1/-1}}
 </style>
 
@@ -91,8 +118,7 @@ th:first-child,td:first-child{text-align:left;font-weight:600}
   <div class="controles">
     <select id="carteira" aria-label="Carteira" autocomplete="off"></select>
     <label class="chave"><input type="checkbox" role="switch" id="admin" autocomplete="off">Ver como administrador</label>
-    <!-- Tarefa 6: aqui entra o botão "Nova transação" -->
-    <div class="acoes" id="acoes"></div>
+    <div class="acoes" id="acoes"><button type="button" class="principal" id="nova">Nova transação</button></div>
   </div>
 </header>
 
@@ -117,7 +143,6 @@ th:first-child,td:first-child{text-align:left;font-weight:600}
     <div class="fees" id="fees"></div>
   </section>
 
-  <!-- Tarefa 6: aqui entra a fila de revisão do administrador -->
   <section class="band" id="fila" hidden></section>
 
   <section class="band">
@@ -128,7 +153,7 @@ th:first-child,td:first-child{text-align:left;font-weight:600}
   </section>
 
   <section class="band">
-    <h2 style="font-size:20px;margin:0 0 6px">Últimas transações</h2>
+    <h2>Últimas transações</h2>
     <div id="tx"><div class="empty">Carregando a carteira…</div></div>
     <div class="foot" id="foot"></div>
   </section>
