@@ -77,3 +77,6 @@ export function medidasReduzidas(largura, altura, maior = 1280) {
 
 // A única forma de imagem guardada que a tela mostra.
 export const imagemGuardada = (c) => typeof c === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(c);
+
+// Caminho no balde 'comprovantes': a pasta (id da carteira) e um arquivo .jpg.
+export const caminhoDeComprovante = (c) => typeof c === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[\w.-]+\.jpg$/i.test(c);

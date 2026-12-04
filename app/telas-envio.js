@@ -1,9 +1,9 @@
 // Telas "Nova transação", correção e fila de revisão. O que é puro está em formulario.js e regras.js.
 // app.js importa este módulo e é importado de volta: só use o que vem dele dentro das funções.
-import { estado, redesenhar, esc, descrever, quando, linkDoComprovante } from './app.js';
+import { estado, redesenhar, recarregarCarteiras, esc, descrever, quando, linkDoComprovante } from './app.js';
 import { OPERACOES, camposDe, montarRegistro } from './regras.js';
 import {
-  valoresDoRegistro, montarCorrecoes, pendentes, ehPendente, agoraLocal, erroDoArquivo, medidasReduzidas, imagemGuardada,
+  valoresDoRegistro, montarCorrecoes, pendentes, ehPendente, agoraLocal, erroDoArquivo, medidasReduzidas, imagemGuardada, caminhoDeComprovante,
 } from './formulario.js';
 
 const NOMES = { compra: 'Compra', venda: 'Venda', deposito: 'Depósito', saque: 'Saque', conversao: 'Conversão' };
@@ -35,19 +35,41 @@ function abrir(titulo, html) {
   return { corpo, fechar: () => { if (corpo.isConnected) d.close(); } };
 }
 
-export function verComprovante(imagem) {
-  if (!imagemGuardada(imagem)) return;
+// Imagem da demonstração (data URL) ou caminho no Supabase, que vira um link assinado de vida curta.
+export async function verComprovante(comprovante) {
+  const noServidor = Boolean(estado.repo.urlComprovante) && caminhoDeComprovante(comprovante);
+  if (!imagemGuardada(comprovante) && !noServidor) return;
   const d = criarDialogo('ver');
   const fechar = document.createElement('button');
   fechar.type = 'button';
   fechar.textContent = 'Fechar';
   fechar.onclick = () => d.close();
   const img = new Image();
-  img.src = imagem;
   img.alt = 'Comprovante';
-  d.replaceChildren(fechar, img);
+  const aviso = document.createElement('p');
+  aviso.setAttribute('role', 'status');
+  d.replaceChildren(fechar, img, aviso);
   d.setAttribute('aria-label', 'Comprovante');
   d.showModal();
+  if (!noServidor) {
+    img.src = comprovante;
+    return;
+  }
+  const falhar = (texto) => {
+    img.hidden = true;
+    aviso.className = 'erro';
+    aviso.textContent = texto;
+  };
+  aviso.textContent = 'Abrindo…';
+  try {
+    const url = await estado.repo.urlComprovante(comprovante);
+    if (!/^https:\/\//.test(url)) throw new Error('Não consegui abrir o comprovante.');
+    img.onload = () => { aviso.textContent = ''; };
+    img.onerror = () => falhar('Não consegui abrir o comprovante.');
+    img.src = url;
+  } catch (e) {
+    falhar(e.message);
+  }
 }
 
 // Miniatura clicável da imagem guardada; para o resto, o link ou o texto da lista.
@@ -191,8 +213,10 @@ function formularioDeEnvio(operacao, carteiraId) {
     <div class="botoes"><button type="button" class="principal" data-enviar>Enviar</button><button type="button" data-voltar>Voltar</button></div>`);
   conferirArquivoAoEscolher(corpo);
   corpo.querySelector('[data-voltar]').onclick = abrirNovaTransacao;
+  // Um número provisório por formulário: se a resposta se perder, reenviar não duplica.
+  const provisorio = gerarId();
   const enviar = () => enviarFormulario(corpo, fechar, (temComprovante) => {
-    const { registro, erros } = montarRegistro(operacao, ler(corpo), { carteiraId, temComprovante, agora: agoraLocal(), gerarId });
+    const { registro, erros } = montarRegistro(operacao, ler(corpo), { carteiraId, temComprovante, agora: agoraLocal(), gerarId: () => provisorio });
     return { erros, gravar: registro && ((imagem) => estado.repo.enviar({ ...registro, comprovante: imagem })) };
   });
   corpo.querySelector('[data-enviar]').onclick = enviar;
@@ -242,6 +266,37 @@ export function abrirCorrecao(registro) {
       };
     });
   }
+}
+
+// ---- novo usuário (administrador, só no Supabase) ----
+export function abrirNovoUsuario() {
+  if (!estado.admin || !estado.repo.cadastrar) return;
+  const { corpo, fechar } = abrir('Novo usuário', `<p class="dica">Cria uma carteira e libera o e-mail para ela. Quem for entrar com senha também precisa de uma conta criada no painel do Supabase.</p>
+    ${campoHtml({ nome: 'nome', rotulo: 'Nome', tipo: 'texto', obrigatorio: true }, '')}
+    ${campoHtml({ nome: 'email', rotulo: 'E-mail', tipo: 'texto', obrigatorio: true }, '')}
+    <p class="erro" data-erro="geral" role="alert"></p>
+    <div class="botoes"><button type="button" class="principal" data-enviar>Cadastrar</button></div>`);
+  let encerrado = false;
+  const enviar = () => encerrado || umaVez(corpo, async () => {
+    limparErros(corpo);
+    let carteira;
+    try {
+      carteira = await estado.repo.cadastrar(ler(corpo));
+    } catch (e) {
+      mostrarErro(corpo, 'geral', e.message);
+      // A carteira já existe: repetir criaria outra.
+      if (e.carteira) {
+        encerrado = true;
+        corpo.querySelector('[data-enviar]').remove();
+        recarregarCarteiras(e.carteira.id);
+      }
+      return;
+    }
+    fechar();
+    recarregarCarteiras(carteira.id);
+  });
+  corpo.querySelector('[data-enviar]').onclick = enviar;
+  corpo.onkeydown = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') enviar(); };
 }
 
 // ---- fila do administrador ----

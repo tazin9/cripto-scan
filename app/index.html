@@ -117,14 +117,19 @@ h2{font-size:20px;margin:0 0 6px}
 .miniatura img{display:block;width:72px;height:72px;object-fit:cover}
 #ver{width:auto;max-width:calc(100vw - 24px)}
 #ver img{display:block;max-width:100%;max-height:75dvh;margin:12px auto 0}
+#portao{max-width:420px;padding-top:32px;overflow-wrap:anywhere}
+#portao button,#reentrar button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#portao .dica{margin-top:12px}
+#portao>.erro{margin-top:12px}
+a.link{color:var(--btc);font-weight:600}
 @media(max-width:600px){.pie{grid-template-columns:1fr}.pie svg{max-width:240px;margin:0 auto}.btc{grid-template-columns:1fr}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:400}.stack td:first-child{font-size:17px}.stack td:first-child::before{content:none}.tx-linha{grid-template-columns:minmax(0,1fr) auto}.tx-linha .d{grid-column:1/-1}}
 </style>
 
-<div class="demo" id="faixa">Demonstração com dados fictícios</div>
+<div class="demo" id="faixa" hidden>Demonstração com dados fictícios</div>
 
 <header class="band bar">
   <h1>Carteira Cripto</h1>
-  <div class="rate">
+  <div class="rate" data-app hidden>
     <div class="seg" role="group" aria-label="Moeda"><button type="button" id="m-brl" aria-pressed="true">R$</button><button type="button" id="m-usd" aria-pressed="false">US$</button></div>
     <span>Dólar:</span>
     <div class="seg" role="group" aria-label="Cotação do dólar"><button type="button" id="r-auto" aria-pressed="true">automática</button><button type="button" id="r-man" aria-pressed="false">minha</button></div>
@@ -132,14 +137,16 @@ h2{font-size:20px;margin:0 0 6px}
     <input id="r-man-v" inputmode="decimal" autocomplete="off" placeholder="ex.: 5,80" aria-label="Minha cotação do dólar" aria-describedby="r-man-erro" hidden>
     <small class="erro" id="r-man-erro" role="alert"></small>
   </div>
-  <div class="controles">
+  <div class="controles" data-app hidden>
     <select id="carteira" aria-label="Carteira" autocomplete="off"></select>
     <label class="chave"><input type="checkbox" role="switch" id="admin" autocomplete="off">Ver como administrador</label>
-    <div class="acoes" id="acoes"><button type="button" class="principal" id="nova">Nova transação</button></div>
+    <div class="acoes" id="acoes"><button type="button" class="principal" id="nova">Nova transação</button><button type="button" id="novo-usuario" hidden>Novo usuário</button><button type="button" id="sair" hidden>Sair</button></div>
   </div>
 </header>
 
-<main>
+<section class="band" id="portao" aria-live="polite"><h2>Carregando…</h2></section>
+
+<main data-app hidden>
   <section class="band" style="padding-bottom:0">
     <div class="ticker" aria-label="Preços de hoje">
       <span><small class="btc-k">BTC</small><b id="t-btc">—</b><em id="t-btc-usd"></em></span>

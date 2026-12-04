@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  valoresDoRegistro, montarCorrecoes, pendentes, agoraLocal, erroDoArquivo, medidasReduzidas, imagemGuardada,
+  valoresDoRegistro, montarCorrecoes, pendentes, agoraLocal, erroDoArquivo, medidasReduzidas, imagemGuardada, caminhoDeComprovante,
 } from './formulario.js';
 import { montarRegistro } from './regras.js';
 import { criarRepositorio } from './repositorio-memoria.js';
@@ -96,5 +96,13 @@ test('só aceita como imagem guardada um data:image/jpeg em base64', () => {
   for (const ruim of ['data:image/svg+xml;base64,QUJD', 'data:text/html;base64,QUJD', 'data:image/jpeg;base64,QUJD" onerror="x',
     'data:image/jpeg,<svg>', 'javascript:alert(1)', 'https://exemplo.invalid/a.jpg', '', null, undefined]) {
     assert.equal(imagemGuardada(ruim), false, String(ruim));
+  }
+});
+
+test('caminho de comprovante guardado: pasta da carteira e um .jpg, nada mais', () => {
+  const pasta = '00000000-0000-4000-8000-00000000000a';
+  assert.ok(caminhoDeComprovante(`${pasta}/11111111-1111-4111-8111-111111111111.jpg`));
+  for (const c of ['', null, 'https://exemplo.invalid/a.jpg', 'javascript:alert(1)', 'demo/a.jpg', `${pasta}/../x.jpg`, `${pasta}/a/b.jpg`, `${pasta}/"><x.jpg`]) {
+    assert.equal(caminhoDeComprovante(c), false, String(c));
   }
 });

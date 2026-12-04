@@ -2,11 +2,13 @@
 import { parseTransacoes, computePortfolio, history } from './engine.js';
 import { linhasDeTransacoes } from './dados.js';
 import { criarRepositorio } from './repositorio-memoria.js';
+import { criarRepositorioSupabase } from './repositorio-supabase.js';
+import { carregarModo, criarCliente, iniciarAcesso, mostrarApp, telaErro } from './login.js';
 import { carregarCotacoes } from './precos.js';
 import { moedasSemPrecoNoHistorico } from './historico.js';
 import { lerCotacaoManual, cotacaoEscolhida, avaliar, historicoNaMoeda } from './moeda.js';
-import { ehPendente, imagemGuardada } from './formulario.js';
-import { abrirNovaTransacao, abrirCorrecao, verComprovante, desenharFila } from './telas-envio.js';
+import { ehPendente, imagemGuardada, caminhoDeComprovante } from './formulario.js';
+import { abrirNovaTransacao, abrirCorrecao, abrirNovoUsuario, verComprovante, desenharFila } from './telas-envio.js';
 
 // Só o acesso a localStorage já pode lançar (cookies bloqueados, iframe isolado).
 function armazenamentoDoNavegador() {
@@ -18,7 +20,8 @@ function armazenamentoDoNavegador() {
 }
 const armazenamento = armazenamentoDoNavegador();
 
-export const estado = { repo: criarRepositorio({ armazenamento }), carteiraId: null, admin: false };
+// 'real' (com config.js): dados do Supabase. Sem ele, demonstração. O repositório é escolhido em iniciar().
+export const estado = { repo: null, carteiraId: null, admin: false, real: false };
 
 const $ = (id) => document.getElementById(id);
 // Tudo que vem dos registros e dos avisos passa por aqui antes de virar HTML.
@@ -121,7 +124,7 @@ function desenhar() {
   desenharPizza(v, pronto);
   desenharGrafico();
   desenharTransacoes(registros);
-  $('foot').textContent = `Dados fictícios de demonstração.${hora ? ` Preços consultados às ${hora}.` : ''}`;
+  $('foot').textContent = [estado.real ? '' : 'Dados fictícios de demonstração.', hora ? `Preços consultados às ${hora}.` : ''].filter(Boolean).join(' ');
 }
 
 function desenharTotais(v, pronto, usdbrl) {
@@ -271,8 +274,8 @@ export function quando(dataHora) {
 
 export function linkDoComprovante(r) {
   const c = String(r.comprovante ?? '');
-  // Imagem guardada abre na própria tela: o navegador não navega para data:.
-  if (imagemGuardada(c)) return `<button type="button" class="link" data-ver="${esc(r.id)}">comprovante</button>`;
+  // Imagem guardada abre na própria tela: o navegador não navega para data:. No Supabase, o caminho vira link assinado.
+  if (imagemGuardada(c) || (estado.repo.urlComprovante && caminhoDeComprovante(c))) return `<button type="button" class="link" data-ver="${esc(r.id)}">comprovante</button>`;
   if (/^https:\/\//.test(c)) return `<a href="${esc(c)}" target="_blank" rel="noopener noreferrer">comprovante</a>`;
   return `<span class="d">${c ? 'com comprovante' : 'sem comprovante'}</span>`;
 }
@@ -306,9 +309,24 @@ async function buscarCotacoes(pedido) {
 
 const agoraHM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
+// Não deixa na tela números de outra carteira.
+function apagarNumeros() {
+  tela = null;
+  for (const id of ['f-pat', 'f-apo', 'f-luc']) figura(id, '—');
+  for (const id of ['f-pat-s', 'f-luc-s']) legenda(id, '');
+  for (const id of ['tab', 'pie', 'chart', 'tx', 'fees', 'foot']) $(id).innerHTML = '';
+  $('r-auto-v').textContent = '—';
+  $('btc').hidden = $('revisao').hidden = $('fila').hidden = true;
+}
+
 export async function redesenhar() {
   const minha = ++vez;
   const carteiraId = estado.carteiraId;
+  if (!carteiraId) {
+    apagarNumeros();
+    notas(estado.admin ? ['Nenhuma carteira ainda. Use "Novo usuário".'] : []);
+    return;
+  }
   try {
     const [carteiras, registros] = await Promise.all([estado.repo.carteiras(), estado.repo.listar(carteiraId)]);
     if (minha !== vez) return;
@@ -334,14 +352,9 @@ export async function redesenhar() {
     desenhar();
   } catch (e) {
     if (minha !== vez) return;
-    // Não deixa na tela números de outra carteira.
-    tela = null;
-    for (const id of ['f-pat', 'f-apo', 'f-luc']) figura(id, '—');
-    for (const id of ['f-pat-s', 'f-luc-s']) legenda(id, '');
-    for (const id of ['tab', 'pie', 'chart', 'tx', 'fees', 'foot']) $(id).innerHTML = '';
-    $('r-auto-v').textContent = '—';
-    $('btc').hidden = $('revisao').hidden = $('fila').hidden = true;
-    notas([`⚠ Não consegui montar a carteira. ${esc(e?.message)}`]);
+    apagarNumeros();
+    const tentar = estado.real ? ' <button type="button" class="link" data-tentar>Tentar de novo</button>' : '';
+    notas([`⚠ Não consegui montar a carteira. ${esc(e?.message)}${tentar}`]);
   }
 }
 
@@ -391,6 +404,8 @@ function ligarCambio() {
 function ligarControles() {
   ligarCambio();
   $('nova').onclick = abrirNovaTransacao;
+  $('novo-usuario').onclick = abrirNovoUsuario;
+  $('notes').onclick = (e) => { if (e.target.dataset?.tentar !== undefined) redesenhar(); };
   $('tx').onclick = (e) => {
     const { ver, corrigir } = e.target.dataset ?? {};
     const registro = tela?.registros.find((r) => r.id === (ver ?? corrigir));
@@ -403,7 +418,7 @@ function ligarControles() {
     preferencias.gravar('carteira', estado.carteiraId);
     redesenhar();
   };
-  $('admin').checked = estado.admin;
+  $('admin').checked = false;
   $('admin').onchange = (e) => {
     estado.admin = e.target.checked;
     redesenhar();
@@ -427,16 +442,86 @@ function ligarControles() {
   new ResizeObserver(desenharGrafico).observe($('chart'));
 }
 
+// Preenche a escolha de carteira: a pedida, senão a lembrada, senão a primeira.
+function listarCarteiras(carteiras, preferida = preferencias.ler('carteira', null)) {
+  estado.carteiraId = (carteiras.find((c) => c.id === preferida) ?? carteiras[0])?.id ?? null;
+  $('carteira').innerHTML = carteiras.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');
+  $('carteira').value = estado.carteiraId;
+  $('carteira').hidden = $('nova').hidden = !carteiras.length;
+}
+
+// Depois de um cadastro: relê as carteiras e mostra a nova.
+export async function recarregarCarteiras(preferida) {
+  try {
+    listarCarteiras(await estado.repo.carteiras(), preferida);
+  } catch (e) {
+    notas([`⚠ Não consegui reler as carteiras. ${esc(e?.message)}`]);
+    return;
+  }
+  await redesenhar();
+}
+
+// Ao sair ou trocar de conta: nada da pessoa anterior fica na página.
+function limparCarteira() {
+  vez += 1;
+  for (const d of document.querySelectorAll('#dlg, #ver')) {
+    d.close();
+    d.remove();
+  }
+  estado.admin = false;
+  estado.carteiraId = null;
+  apagarNumeros();
+  notas([]);
+  $('carteira').innerHTML = '';
+  $('novo-usuario').hidden = true;
+  desenharFila($('fila')); // sem administrador: esvazia e descarta leituras atrasadas
+}
+
+// Há algo preenchido que se perderia ao trocar de tela?
+const haDigitado = () => Boolean(document.querySelector('#dlg[open] input'))
+  || [...document.querySelectorAll('#fila input[name=motivo]')].some((i) => i.value.trim());
+
+async function iniciarDemo() {
+  estado.repo = criarRepositorio({ armazenamento });
+  $('faixa').hidden = false;
+  mostrarApp(true);
+  $('sem-gravacao').hidden = estado.repo.persistente !== false;
+  listarCarteiras(await estado.repo.carteiras());
+  await redesenhar();
+}
+
+async function iniciarReal(config) {
+  estado.real = true;
+  document.title = 'Carteira Cripto';
+  $('admin').closest('label').hidden = true;
+  const cliente = await criarCliente(config);
+  estado.repo = criarRepositorioSupabase({ cliente });
+  const { sair } = iniciarAcesso({
+    cliente,
+    repo: estado.repo,
+    limparCarteira,
+    haDigitado,
+    async mostrarCarteira(eu, carteiras) {
+      estado.admin = eu.admin;
+      $('novo-usuario').hidden = !eu.admin;
+      $('sair').hidden = false;
+      $('tx').innerHTML = '<div class="empty">Carregando a carteira…</div>';
+      listarCarteiras(carteiras);
+      await redesenhar();
+    },
+  });
+  $('sair').onclick = sair;
+}
+
 // Sem await no topo do módulo: telas-envio.js importa este arquivo de volta.
 async function iniciar() {
   ligarControles();
-  $('sem-gravacao').hidden = estado.repo.persistente !== false;
-  const carteiras = await estado.repo.carteiras();
-  const salva = preferencias.ler('carteira', null);
-  estado.carteiraId = (carteiras.find((c) => c.id === salva) ?? carteiras[0])?.id ?? null;
-  $('carteira').innerHTML = carteiras.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');
-  $('carteira').value = estado.carteiraId;
-  await redesenhar();
+  try {
+    const config = await carregarModo();
+    await (config ? iniciarReal(config) : iniciarDemo());
+  } catch (e) {
+    telaErro(e.message, () => location.reload());
+  }
 }
 
 iniciar();
