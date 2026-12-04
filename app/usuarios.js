@@ -12,6 +12,11 @@ export function enderecoDe(valor) {
 }
 
 export const ehUsuario = (endereco) => String(endereco).toLowerCase().endsWith(SUFIXO);
+// Senha só para usuário sem e-mail (ou campo ainda vazio): quem usa e-mail entra com Google.
+export function aceitaSenha(valor) {
+  const endereco = enderecoDe(valor);
+  return !endereco.includes('@') || ehUsuario(endereco);
+}
 // O endereço como aparece na tela.
 export const nomeDe = (endereco) => (ehUsuario(endereco) ? String(endereco).slice(0, -SUFIXO.length) : String(endereco));
 export const semDominio = (texto) => String(texto).replace(new RegExp(SUFIXO.replaceAll('.', '\\.'), 'gi'), '');

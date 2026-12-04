@@ -35,9 +35,7 @@ function lerEndereco(valor) {
   return { email: `${texto}@${DOMINIO_INTERNO}`, interno: true };
 }
 
-// '' quando não veio e não é obrigatória.
-function lerSenha(valor, obrigatoria) {
-  if (!obrigatoria && (valor === undefined || valor === null || valor === '')) return '';
+function lerSenha(valor) {
   exigir(typeof valor === 'string' && valor.length >= 8, 400, 'Informe uma senha de pelo menos 8 caracteres.');
   exigir(new TextEncoder().encode(valor).length <= 72, 400, 'A senha pode ter no máximo 72 caracteres (acentos contam mais).');
   return valor;
@@ -54,7 +52,9 @@ async function criar(pedido, poderes) {
   const nome = typeof pedido.nome === 'string' ? pedido.nome.trim() : '';
   exigir(nome && nome.length <= 80, 400, 'Informe o nome (até 80 letras).');
   const { email, interno } = lerEndereco(pedido.usuario);
-  const senha = lerSenha(pedido.senha, interno);
+  // Senha só para usuário sem e-mail: dar senha a um e-mail de verdade seria abrir uma segunda porta na conta de alguém.
+  exigir(interno || [undefined, null, ''].includes(pedido.senha), 400, 'E-mail não recebe senha: a pessoa entra com Google. Deixe a senha em branco.');
+  const senha = interno ? lerSenha(pedido.senha) : '';
   const meta = pedido.metaBtc ?? null;
   const metaBtc = meta === '' ? null : meta;
   exigir(metaBtc === null || (typeof metaBtc === 'number' && Number.isFinite(metaBtc) && metaBtc > 0), 400, 'A meta de BTC deve ser um número maior que zero.');
@@ -78,20 +78,26 @@ async function criar(pedido, poderes) {
     const sobrou = [];
     if (carteira) await poderes.apagarCarteira(carteira.id).catch(() => sobrou.push(`a carteira "${nome}"`));
     if (contaId) await poderes.apagarConta(contaId).catch(() => sobrou.push(`a conta de acesso de ${nomeExibido(email)}`));
-    throw new Recusa(500, sobrou.length
-      ? `Não consegui criar o usuário e sobrou ${sobrou.join(' e ')}: apague no painel do Supabase.`
-      : 'Não consegui criar o usuário: nada foi mantido. Tente de novo.');
+    const resto = sobrou.length ? ` E sobrou ${sobrou.join(' e ')}: apague no painel do Supabase.` : '';
+    // Sem a resposta da carteira não há id para apagar, e ela pode ter sido gravada.
+    if (!carteira) {
+      const conta = contaId && !sobrou.length ? ' A conta de acesso foi apagada.' : '';
+      throw new Recusa(500, `Não confirmei a criação da carteira "${nome}": ela pode ter sido criada. Confira no painel do Supabase antes de repetir.${conta}${resto}`);
+    }
+    throw new Recusa(500, resto ? `Não consegui criar o usuário.${resto}` : 'Não consegui criar o usuário: nada foi mantido. Tente de novo.');
   }
   return { carteira, comSenha: Boolean(senha) };
 }
 
 async function redefinirSenha(pedido, poderes) {
-  const { email } = lerEndereco(pedido.usuario);
-  const senha = lerSenha(pedido.senha, true);
+  const { email, interno } = lerEndereco(pedido.usuario);
+  // Contas de e-mail (Google ou cadastro próprio) não foram criadas aqui: pôr senha nelas permitiria tomá-las.
+  exigir(interno, 403, 'Só é possível redefinir a senha de usuários sem e-mail. Quem usa e-mail entra com Google.');
+  const senha = lerSenha(pedido.senha);
   exigir(!(await poderes.ehAdministrador(email)), 403, 'A senha de um administrador não é redefinida por aqui.');
   exigir(await poderes.ehMembro(email), 404, 'Esse usuário não está em nenhuma carteira.');
   const id = await poderes.buscarConta(email);
-  exigir(id, 404, 'Esse e-mail ainda não tem conta de acesso para trocar a senha.');
+  exigir(id, 404, 'Esse usuário não tem conta de acesso para trocar a senha.');
   try {
     await poderes.trocarSenha(id, senha);
   } catch (e) {

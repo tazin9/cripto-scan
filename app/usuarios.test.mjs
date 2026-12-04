@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DOMINIO_INTERNO, enderecoDe, ehUsuario, nomeDe, semDominio, gerarSenha, validarNovaSenha, mensagemDeTroca } from './usuarios.js';
+import { DOMINIO_INTERNO, enderecoDe, aceitaSenha, ehUsuario, nomeDe, semDominio, gerarSenha, validarNovaSenha, mensagemDeTroca } from './usuarios.js';
 
 test('sem @ é usuário e ganha o domínio interno; com @ é e-mail', () => {
   assert.equal(DOMINIO_INTERNO, 'cripto-scan.invalid');
   assert.equal(enderecoDe(' Maria.T '), 'maria.t@cripto-scan.invalid');
   assert.equal(enderecoDe(' Nome@Exemplo.com '), 'nome@exemplo.com');
   assert.equal(enderecoDe('  '), '');
+});
+
+test('senha só para usuário: e-mail de fora entra com Google', () => {
+  for (const valor of ['', '  ', 'maria', 'maria@cripto-scan.invalid']) assert.equal(aceitaSenha(valor), true, valor);
+  for (const valor of ['a@exemplo.com', 'maria@', 'a@cripto-scan.invalid.exemplo.com']) assert.equal(aceitaSenha(valor), false, valor);
 });
 
 test('na tela, o endereço interno aparece só como usuário', () => {

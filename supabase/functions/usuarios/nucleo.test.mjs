@@ -143,8 +143,8 @@ test('validação antes de qualquer gravação', async () => {
 test('nunca cria nem redefine para endereço de administrador', async () => {
   const s = servicosFalsos();
   s.administradores.push(INTERNO('chefe2'));
-  s.membros.push({ email: 'chefe@exemplo.com' });
-  for (const corpo of [criar({ usuario: 'CHEFE@exemplo.com' }), criar({ usuario: 'chefe@exemplo.com', senha: '' }), criar({ usuario: 'chefe2' }), redefinir({ usuario: 'chefe@exemplo.com' })]) {
+  s.membros.push({ email: INTERNO('chefe2') });
+  for (const corpo of [criar({ usuario: 'CHEFE@exemplo.com', senha: '' }), criar({ usuario: 'chefe2' }), redefinir({ usuario: 'chefe2' })]) {
     const r = await chamar(s, corpo);
     assert.equal(r.status, 403);
     assert.match(r.corpo.erro, /administrador/);
@@ -169,14 +169,21 @@ test('envio em dobro ao mesmo tempo cria uma conta e uma carteira', async () => 
   assert.deepEqual([s.contas.size, s.carteiras.size], [1, 1]);
 });
 
-test('falha na carteira desfaz a conta criada', async () => {
+test('sem resposta da carteira: desfaz a conta, mas não promete que nada ficou', async () => {
   const s = servicosFalsos();
   s.falhas.criarCarteira = falha();
   const r = await chamar(s, criar());
   assert.equal(r.status, 500);
-  assert.match(r.corpo.erro, /nada foi mantido/);
+  assert.match(r.corpo.erro, /carteira "Pessoa Fictícia".*pode ter sido criada.*painel do Supabase.*conta de acesso foi apagada/);
+  assert.doesNotMatch(r.corpo.erro, /nada foi mantido/);
   assert.equal(s.contas.size, 0);
   assert.ok(!r.texto.includes('segredo'));
+  // sem senha não há conta; e se apagar a conta falhar, isso também é dito
+  const semSenha = await chamar(s, criar({ usuario: 'n@exemplo.com', senha: '' }));
+  assert.match(semSenha.corpo.erro, /pode ter sido criada/);
+  assert.doesNotMatch(semSenha.corpo.erro, /conta de acesso/);
+  s.falhas.apagarConta = falha();
+  assert.match((await chamar(s, criar())).corpo.erro, /pode ter sido criada.*sobrou a conta de acesso de maria\b/);
 });
 
 test('falha no membro desfaz carteira e conta', async () => {
@@ -220,12 +227,35 @@ test('redefinir senha de um membro', async () => {
   assert.ok(!r.texto.includes('outra-ficticia'));
 });
 
+test('redefinir nunca mexe em conta de e-mail (Google ou cadastro próprio)', async () => {
+  const s = servicosFalsos();
+  for (const email of ['google@exemplo.com', 'chefe@exemplo.com', 'a@cripto-scan.invalid.exemplo.com']) {
+    s.contas.set(email, { id: 'u9', senha: 'original' });
+    s.membros.push({ email });
+    const r = await chamar(s, redefinir({ usuario: email }));
+    assert.equal(r.status, 403, email);
+    assert.match(r.corpo.erro, /sem e-mail.*Google/);
+    assert.equal(s.contas.get(email).senha, 'original');
+  }
+  assert.equal(s.feito.length, 0);
+});
+
+test('e-mail não recebe senha: nada é criado', async () => {
+  const s = servicosFalsos();
+  for (const senha of [SENHA, 'curta', 12345678, false]) {
+    const r = await chamar(s, criar({ usuario: 'nova@exemplo.com', senha }));
+    assert.equal(r.status, 400, String(senha));
+    assert.match(r.corpo.erro, /Google/);
+  }
+  assert.equal(s.feito.length, 0);
+});
+
 test('redefinir só para membro com conta, com senha válida', async () => {
   const s = servicosFalsos();
   s.contas.set(INTERNO('solto'), { id: 'u9', senha: 'x' });
-  s.membros.push({ email: 'google@exemplo.com' });
+  s.membros.push({ email: INTERNO('semconta') });
   assert.equal((await chamar(s, redefinir({ usuario: 'solto' }))).status, 404);
-  assert.equal((await chamar(s, redefinir({ usuario: 'google@exemplo.com' }))).status, 404);
+  assert.equal((await chamar(s, redefinir({ usuario: 'semconta' }))).status, 404);
   assert.equal((await chamar(s, redefinir({ usuario: 'solto', senha: 'curta' }))).status, 400);
   assert.equal((await chamar(s, redefinir({ usuario: 'solto', senha: undefined }))).status, 400);
   assert.equal(s.feito.length, 0);

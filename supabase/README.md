@@ -22,8 +22,10 @@ Enquanto ela não for publicada, "Novo usuário" e "Redefinir senha" não funcio
 
 ### Ações (só administrador)
 
-- `criar` `{nome, usuario, senha?, metaBtc?}`: carteira e liberação do endereço. Com senha, também a conta de acesso. Usuário sem `@` exige senha (mínimo 8). E-mail sem senha serve para quem entra com Google.
-- `redefinirSenha` `{usuario, senha}`: só para quem é membro de uma carteira e não é administrador.
+- `criar` `{nome, usuario, senha?, metaBtc?}`: carteira e liberação do endereço. Usuário sem `@` exige senha (mínimo 8) e ganha a conta de acesso. E-mail não aceita senha: a pessoa entra com Google.
+- `redefinirSenha` `{usuario, senha}`: só para usuário sem e-mail (`@cripto-scan.invalid`) que é membro de uma carteira e não é administrador. Contas de e-mail são recusadas: pôr senha nelas permitiria tomá-las.
+
+**Redefinir a senha não encerra as sessões já abertas.** Quem estava dentro continua até a sessão vencer. Se a senha vazou, apague as sessões (ou a conta) no painel do Supabase.
 
 Endereços de administradores nunca são criados nem alterados pela função.
 

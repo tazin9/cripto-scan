@@ -1,7 +1,7 @@
 // Telas de usuários e senhas (só no Supabase). O que é puro está em usuarios.js.
 import { estado, recarregarCarteiras, geracaoDaTela } from './app.js';
 import { abrir, campoHtml, ler, limparErros, mostrarErro, mostrarErros, umaVez } from './telas-envio.js';
-import { enderecoDe, nomeDe, gerarSenha, validarNovaSenha } from './usuarios.js';
+import { enderecoDe, aceitaSenha, nomeDe, gerarSenha, validarNovaSenha } from './usuarios.js';
 
 const USUARIO_OU_EMAIL = { nome: 'usuario', rotulo: 'Usuário ou e-mail', tipo: 'texto', obrigatorio: true };
 
@@ -10,13 +10,27 @@ const campoSenha = (nome, rotulo, obrigatorio, dica) => campoHtml({ nome, rotulo
   .replace('autocomplete="off"', 'type="password" autocomplete="new-password"');
 
 const GERAR = '<div class="botoes"><button type="button" data-gerar>Gerar senha</button></div><p class="dica" data-gerada role="status"></p>';
+// Campo de senha, botão de gerar e o texto que os substitui quando o digitado é um e-mail.
+const blocoDaSenha = (rotulo, avisoDeEmail) => `<div data-com-senha>${campoSenha('senha', rotulo, true)}${GERAR}</div><p class="dica" data-sem-senha role="status" hidden>${avisoDeEmail}</p>`;
 const FIM = (texto) => `<p class="erro" data-erro="geral" role="alert"></p><div class="botoes"><button type="button" class="principal" data-enviar>${texto}</button></div>`;
 
-function ligarGerar(corpo) {
+// 'aoTrocar(aceita)' ajusta o que mais depender de haver senha.
+function ligarSenha(corpo, aoTrocar = () => {}) {
+  const senha = corpo.querySelector('[name=senha]');
+  const gerada = corpo.querySelector('[data-gerada]');
   corpo.querySelector('[data-gerar]').onclick = () => {
-    corpo.querySelector('[name=senha]').value = gerarSenha();
-    corpo.querySelector('[data-gerada]').textContent = 'Senha gerada. Ela aparece uma vez, depois de confirmar.';
+    senha.value = gerarSenha();
+    gerada.textContent = 'Senha gerada. Ela aparece uma vez, depois de confirmar.';
   };
+  corpo.querySelector('[name=usuario]').addEventListener('input', (e) => {
+    const aceita = aceitaSenha(e.target.value);
+    limparErros(corpo); // o erro era do que estava digitado antes
+    corpo.querySelector('[data-com-senha]').hidden = !aceita;
+    corpo.querySelector('[data-sem-senha]').hidden = aceita;
+    senha.disabled = !aceita;
+    if (!aceita) senha.value = gerada.textContent = '';
+    aoTrocar(aceita);
+  });
 }
 
 // Um envio por vez (o toque repetido não faz nada). Se a sessão da tela mudar no meio, nada é escrito.
@@ -24,7 +38,7 @@ function ligarEnvio(corpo, acao) {
   const geracao = geracaoDaTela();
   const atual = () => geracao === geracaoDaTela();
   const enviar = () => umaVez(corpo, async () => {
-    if (!atual() || !corpo.querySelector('[data-enviar]')) return;
+    if (!atual() || !corpo.querySelector('[data-enviar]:not([hidden])')) return;
     limparErros(corpo);
     try {
       await acao({ atual, geracao });
@@ -74,11 +88,12 @@ export function abrirNovoUsuario() {
   if (!estado.admin || !estado.repo.cadastrar) return;
   const { corpo } = abrir('Novo usuário', `${campoHtml({ nome: 'nome', rotulo: 'Nome', tipo: 'texto', obrigatorio: true }, '')}
     ${campoHtml(USUARIO_OU_EMAIL, '', 'Sem @ é um nome de usuário. Com @, um e-mail.')}
-    ${campoSenha('senha', 'Senha provisória', false, 'Obrigatória para usuário. Em branco para e-mail que entra com Google.')}
-    ${GERAR}${FIM('Cadastrar')}`);
-  ligarGerar(corpo);
+    ${blocoDaSenha('Senha provisória', 'E-mail não tem senha: a pessoa entra com Google. Será criada a carteira e liberado esse e-mail.')}
+    ${FIM('Cadastrar')}`);
+  ligarSenha(corpo);
   ligarEnvio(corpo, async ({ atual, geracao }) => {
-    const { nome, usuario, senha } = ler(corpo);
+    const { nome, usuario, senha: digitada } = ler(corpo);
+    const senha = aceitaSenha(usuario) ? digitada : '';
     const carteira = await estado.repo.cadastrar({ nome, usuario, senha });
     if (!atual()) return;
     const quem = nomeDe(enderecoDe(usuario));
@@ -89,8 +104,10 @@ export function abrirNovoUsuario() {
 
 export function abrirRedefinirSenha() {
   if (!estado.admin || !estado.repo.redefinirSenha) return;
-  const { corpo } = abrir('Redefinir senha', `${campoHtml(USUARIO_OU_EMAIL, '')}${campoSenha('senha', 'Nova senha provisória', true)}${GERAR}${FIM('Redefinir')}`);
-  ligarGerar(corpo);
+  const { corpo } = abrir('Redefinir senha', `${campoHtml({ ...USUARIO_OU_EMAIL, rotulo: 'Usuário' }, '', 'Só para usuários sem e-mail.')}
+    ${blocoDaSenha('Nova senha provisória', 'Não há senha a redefinir num e-mail: quem usa e-mail entra com Google.')}${FIM('Redefinir')}`);
+  // O botão é escondido, não desligado: umaVez religa todos os botões.
+  ligarSenha(corpo, (aceita) => { corpo.querySelector('[data-enviar]').hidden = !aceita; });
   ligarEnvio(corpo, async ({ atual }) => {
     const { usuario, senha } = ler(corpo);
     await estado.repo.redefinirSenha({ usuario, senha });
