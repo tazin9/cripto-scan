@@ -1,6 +1,7 @@
 // Modo real (Supabase): configuração, entrada, saída e telas de acesso.
 // A página começa na tela "Carregando…"; só a carteira de quem entrou é desenhada.
 import { SEM_CONEXAO } from './repositorio-supabase.js';
+import { enderecoDe, ehUsuario, nomeDe } from './usuarios.js';
 
 export const CDN_SUPABASE = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
 
@@ -41,7 +42,7 @@ export function retornoComFalha({ search, hash }) {
 
 // O texto do servidor (em inglês) não vai para a tela.
 export function mensagemDeLogin(erro) {
-  if (erro?.code === 'invalid_credentials') return 'E-mail ou senha incorretos.';
+  if (erro?.code === 'invalid_credentials') return 'Usuário ou senha incorretos.';
   if (erro?.code === 'email_not_confirmed') return 'E-mail ainda não confirmado. Peça ao administrador.';
   if (erro?.status === 429) return 'Muitas tentativas. Aguarde um pouco e tente de novo.';
   if (erro?.name === 'AuthRetryableFetchError' || /failed to fetch|fetch failed|networkerror|load failed/i.test(erro?.message)) return SEM_CONEXAO;
@@ -94,19 +95,22 @@ function campo(rotulo, propriedades) {
   return { input, el: elemento('label', { className: 'campo' }, elemento('span', { textContent: rotulo }), input) };
 }
 
-// Formulário de e-mail e senha. 'emailFixo' é usado para voltar à mesma conta.
+// Formulário de usuário ou e-mail e senha. 'emailFixo' é usado para voltar à mesma conta.
 function formularioDeSenha(cliente, erro, emailFixo) {
-  const email = campo('E-mail', { type: 'email', name: 'email', autocomplete: 'username', required: true, value: emailFixo ?? '', readOnly: Boolean(emailFixo) });
+  const usuario = campo('Usuário ou e-mail', {
+    type: 'text', name: 'usuario', autocomplete: 'username', autocapitalize: 'none', spellcheck: false, required: true,
+    value: emailFixo ? nomeDe(emailFixo) : '', readOnly: Boolean(emailFixo),
+  });
   const senha = campo('Senha', { type: 'password', name: 'senha', autocomplete: 'current-password', required: true });
   const entrar = elemento('button', { type: 'submit', textContent: 'Entrar' });
-  const form = elemento('form', {}, email.el, senha.el, elemento('div', { className: 'botoes' }, entrar));
+  const form = elemento('form', {}, usuario.el, senha.el, elemento('div', { className: 'botoes' }, entrar));
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (entrar.disabled) return;
     entrar.disabled = true;
     erro.textContent = '';
     try {
-      const { error } = await cliente.auth.signInWithPassword({ email: email.input.value.trim(), password: senha.input.value });
+      const { error } = await cliente.auth.signInWithPassword({ email: enderecoDe(usuario.input.value), password: senha.input.value });
       if (error) erro.textContent = mensagemDeLogin(error);
       else senha.input.value = '';
     } catch (causa) {
@@ -140,9 +144,10 @@ function dialogoDeReentrada(cliente, email, sair) {
   const erro = elemento('p', { className: 'erro', role: 'alert' });
   const d = elemento('dialog', { id: 'reentrar' },
     elemento('h2', { textContent: 'Sua sessão expirou' }),
-    elemento('p', { textContent: `Entre de novo como ${email}: o que você digitou continua aqui.` }),
+    elemento('p', { textContent: `Entre de novo como ${nomeDe(email)}: o que você digitou continua aqui.` }),
     formularioDeSenha(cliente, erro, email),
-    elemento('p', {}, elemento('a', { href: enderecoDeVolta(location), target: '_blank', rel: 'noopener', className: 'link', textContent: 'Usa o Google? Entre em outra aba' }),
+    // Quem tem só usuário não tem Google.
+    elemento('p', { hidden: ehUsuario(email) }, elemento('a', { href: enderecoDeVolta(location), target: '_blank', rel: 'noopener', className: 'link', textContent: 'Usa o Google? Entre em outra aba' }),
       ' e volte para esta.'),
     erro,
     elemento('div', { className: 'botoes' }, botao('Sair e descartar', sair)));
@@ -170,7 +175,7 @@ function dialogoDeReentrada(cliente, email, sair) {
 
 // Liga a sessão do Supabase às telas. 'mostrarCarteira(eu, carteiras)' desenha, 'limparCarteira()' apaga tudo
 // da tela e 'haDigitado()' diz se há algo preenchido que não pode se perder.
-export function iniciarAcesso({ cliente, repo, mostrarCarteira, limparCarteira, haDigitado }) {
+export function iniciarAcesso({ cliente, repo, mostrarCarteira, limparCarteira, haDigitado, trocarSenha }) {
   const sessao = { atual: null, expirado: false };
   let saindo = false;
   let vez = 0; // só a entrada mais nova escreve na tela
@@ -213,8 +218,10 @@ export function iniciarAcesso({ cliente, repo, mostrarCarteira, limparCarteira, 
       const carteiras = await repo.carteiras();
       if (minha !== vez) return;
       if (!eu.admin && !carteiras.length) {
-        tela('Sem acesso', elemento('p', { textContent: `Sem acesso. Peça ao administrador para liberar ${eu.email}.` }),
-          elemento('div', { className: 'botoes' }, botao('Tentar de novo', () => entrar(email), 'principal'), botaoSair()));
+        const botoes = [botao('Tentar de novo', () => entrar(email), 'principal')];
+        if (eu.senha) botoes.push(botao('Trocar senha', trocarSenha));
+        tela('Sem acesso', elemento('p', { textContent: `Sem acesso. Peça ao administrador para liberar ${nomeDe(eu.email)}.` }),
+          elemento('div', { className: 'botoes' }, ...botoes, botaoSair()));
         return;
       }
       mostrarApp(true);
@@ -246,7 +253,7 @@ export function iniciarAcesso({ cliente, repo, mostrarCarteira, limparCarteira, 
     } else if (acao === 'expirar' || acao === 'outraConta') {
       sessao.expirado = true;
       reentrada ??= dialogoDeReentrada(cliente, sessao.atual, sair);
-      if (acao === 'outraConta') reentrada.avisar(`Você entrou como ${email}. Para continuar este preenchimento, entre como ${sessao.atual}.`);
+      if (acao === 'outraConta') reentrada.avisar(`Você entrou como ${nomeDe(email)}. Para continuar este preenchimento, entre como ${nomeDe(sessao.atual)}.`);
     } else if (acao === 'retomar') {
       fecharReentrada();
     }

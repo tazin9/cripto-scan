@@ -2,6 +2,7 @@
 // as regras daqui (regras.js) só poupam uma ida ao servidor. 'cliente' é o do supabase-js.
 import { mudarEstado } from './regras.js';
 import { imagemGuardada } from './formulario.js';
+import { semDominio, mensagemDeTroca } from './usuarios.js';
 
 const BALDE = 'comprovantes';
 const VALIDADE_DO_LINK = 60; // segundos
@@ -12,6 +13,7 @@ const NAO_ENCONTRADO = 'Registro não encontrado.';
 const NADA_ALTERADO = 'Nada foi alterado: sem permissão ou o registro mudou. Recarregue a página.';
 export const SEM_CONEXAO = 'Sem conexão com o servidor. Confira a internet e tente de novo.';
 export const SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
+const SEM_RESPOSTA = 'Não confirmei o resultado: confira a internet e veja se foi feito antes de repetir. Se persistir, confira se a função "usuarios" está publicada.';
 
 // campo do registro -> coluna
 const COLUNAS = {
@@ -100,6 +102,25 @@ export function criarRepositorioSupabase({ cliente }) {
     }
   }
 
+  async function chamarUsuarios(corpo) {
+    let resposta;
+    try {
+      resposta = await cliente.functions.invoke('usuarios', { body: corpo });
+    } catch (e) {
+      throw new Error(SEM_RESPOSTA, { cause: e });
+    }
+    const { data, error } = resposta;
+    if (!error) return data;
+    // Resposta da própria função: { erro }. Sem ela, quem respondeu foi a plataforma, ou ninguém.
+    if (error.name !== 'FunctionsHttpError') throw new Error(SEM_RESPOSTA, { cause: error });
+    const status = error.context?.status;
+    const texto = await error.context?.json().then((c) => c?.erro, () => null);
+    if (texto) throw new Error(semDominio(texto), { cause: error });
+    if (status === 401) throw new Error(SESSAO_EXPIRADA, { cause: error });
+    if (status === 404) throw new Error('A função "usuarios" não está publicada no Supabase.', { cause: error });
+    throw new Error(`Não consegui concluir (erro ${status}). Confira antes de repetir.`, { cause: error });
+  }
+
   async function subirComprovante(carteiraId, comprovante) {
     if (!comprovante.startsWith('data:')) return comprovante; // vazio ou já é um caminho
     if (!imagemGuardada(comprovante)) throw new Error('Comprovante inválido: anexe a imagem de novo.');
@@ -143,9 +164,10 @@ export function criarRepositorioSupabase({ cliente }) {
     async eu() {
       const atual = await sessao();
       const email = atual?.user?.email?.toLowerCase();
+      const provedores = atual?.user?.app_metadata?.providers ?? [];
       if (!email) throw new Error(SESSAO_EXPIRADA);
       const { data } = await pedir('conferir o seu acesso', () => cliente.from('administradores').select('email').eq('email', email));
-      return { email, admin: data.length > 0 };
+      return { email, admin: data.length > 0, senha: provedores.includes('email') };
     },
 
     async carteiras() {
@@ -185,25 +207,27 @@ export function criarRepositorioSupabase({ cliente }) {
       return alterar(id, 'recusar a transação', (r) => mudarEstado(r, 'recusar', { admin, motivo }), null, () => DA_AVALIACAO);
     },
 
-    // Só administrador (o banco confere). São duas gravações: se a segunda falhar, a carteira fica.
-    async cadastrar({ nome, email }) {
-      const nomeLimpo = String(nome ?? '').trim();
-      const emailLimpo = String(email ?? '').trim().toLowerCase();
-      if (!nomeLimpo || nomeLimpo.length > 80) throw new Error('Informe o nome (até 80 letras).');
-      if (emailLimpo.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpo)) throw new Error('Informe um e-mail válido.');
-      const { data } = await pedir('criar a carteira', () =>
-        cliente.from('carteiras').insert({ nome: nomeLimpo }).select('id,nome,meta_btc').single());
-      const carteira = { id: data.id, nome: data.nome, metaBtc: numero(data.meta_btc) };
-      try {
-        await pedir('liberar o e-mail', () => cliente.from('membros').insert({ carteira_id: carteira.id, email: emailLimpo }));
-      } catch (e) {
-        const erro = new Error(
-          `A carteira "${carteira.nome}" foi criada, mas não confirmei a liberação de ${emailLimpo}. Não repita o cadastro: confira o e-mail na tabela membros, no painel do Supabase. (${e.message})`,
-          { cause: e });
-        erro.carteira = carteira;
-        throw erro;
-      }
+    // Contas e carteiras novas passam pela função "usuarios", que confere o administrador no servidor.
+    async cadastrar({ nome, usuario, senha }) {
+      const { carteira } = await chamarUsuarios({
+        acao: 'criar', nome: String(nome ?? '').trim(), usuario: String(usuario ?? '').trim(), ...(senha && { senha }),
+      });
       return carteira;
+    },
+
+    async redefinirSenha({ usuario, senha }) {
+      await chamarUsuarios({ acao: 'redefinirSenha', usuario: String(usuario ?? '').trim(), senha });
+    },
+
+    // A própria pessoa troca a sua.
+    async trocarSenha(nova) {
+      let resposta;
+      try {
+        resposta = await cliente.auth.updateUser({ password: nova });
+      } catch (e) {
+        resposta = { error: e };
+      }
+      if (resposta.error) throw new Error(mensagemDeTroca(resposta.error), { cause: resposta.error });
     },
 
     async urlComprovante(caminho) {

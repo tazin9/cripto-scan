@@ -22,10 +22,11 @@ const COLUNAS_CORRECAO = COLUNAS_ENVIO.filter((c) => c !== 'carteira_id');
 
 // Cliente falso: tabelas em memória, com as concessões de coluna e o índice único do banco.
 // 'falhas[chave]' (ex.: 'transacoes.insert') força um erro; 'rede[chave]' faz a chamada lançar.
-function clienteFalso({ email = 'a@exemplo.com', tabelas = {}, maximo = 1000 } = {}) {
+function clienteFalso({ email = 'a@exemplo.com', provedores = ['google'], tabelas = {}, maximo = 1000 } = {}) {
   const banco = { administradores: [], carteiras: [], membros: [], transacoes: [], ...tabelas };
   const c = {
-    banco, chamadas: [], arquivos: new Map(), falhas: {}, rede: {}, semLinhas: false, email,
+    banco, chamadas: [], arquivos: new Map(), falhas: {}, rede: {}, semLinhas: false, email, invocacoes: [], trocas: [],
+    funcao: { data: { carteira: {} }, error: null },
   };
   let n = 0;
   const falhou = (chave) => {
@@ -87,7 +88,19 @@ function clienteFalso({ email = 'a@exemplo.com', tabelas = {}, maximo = 1000 } =
   c.auth = {
     async getSession() {
       const erro = falhou('auth.getSession');
-      return { data: { session: c.email ? { user: { email: c.email } } : null }, error: erro };
+      return { data: { session: c.email ? { user: { email: c.email, app_metadata: { providers: provedores } } } : null }, error: erro };
+    },
+    async updateUser(dados) {
+      const erro = falhou('auth.updateUser');
+      if (!erro) c.trocas.push(dados);
+      return { data: {}, error: erro };
+    },
+  };
+  c.functions = {
+    async invoke(nome, { body }) {
+      falhou('functions.invoke');
+      c.invocacoes.push([nome, body]);
+      return c.funcao;
     },
   };
   c.storage = {
@@ -161,9 +174,9 @@ test('carteiras mapeia meta_btc', async () => {
 });
 
 test('eu: administrador é quem o banco mostra em administradores', async () => {
-  assert.deepEqual(await montar({ email: 'A@Exemplo.com' }).repo.eu(), { email: 'a@exemplo.com', admin: false });
-  const { repo } = montar({ email: 'chefe@exemplo.com', tabelas: { administradores: [{ email: 'chefe@exemplo.com' }] } });
-  assert.deepEqual(await repo.eu(), { email: 'chefe@exemplo.com', admin: true });
+  assert.deepEqual(await montar({ email: 'A@Exemplo.com' }).repo.eu(), { email: 'a@exemplo.com', admin: false, senha: false });
+  const { repo } = montar({ email: 'chefe@exemplo.com', provedores: ['google', 'email'], tabelas: { administradores: [{ email: 'chefe@exemplo.com' }] } });
+  assert.deepEqual(await repo.eu(), { email: 'chefe@exemplo.com', admin: true, senha: true });
 });
 
 test('eu sem sessão pede para entrar de novo', async () => {
@@ -330,39 +343,55 @@ test('permissão negada sem sessão é sessão expirada', async () => {
   await assert.rejects(repo.enviar(novo('A-1')), /sessão expirou/);
 });
 
-test('cadastrar cria a carteira e depois o membro, com e-mail em minúsculas', async () => {
-  const { cliente, repo } = montar();
-  const carteira = await repo.cadastrar({ nome: ' Pessoa Fictícia ', email: ' Nova@Exemplo.COM ' });
-  assert.deepEqual(carteira, { id: carteira.id, nome: 'Pessoa Fictícia', metaBtc: null });
-  assert.deepEqual(cliente.escritas().map((x) => [x.tabela, x.valores]), [
-    ['carteiras', { nome: 'Pessoa Fictícia' }],
-    ['membros', { carteira_id: carteira.id, email: 'nova@exemplo.com' }],
-  ]);
-});
+const resposta = (status, corpo) => ({ name: 'FunctionsHttpError', context: new Response(JSON.stringify(corpo), { status }) });
 
-test('cadastrar valida antes de gravar', async () => {
+test('cadastrar chama a função usuarios, uma vez, e devolve a carteira', async () => {
   const { cliente, repo } = montar();
-  await assert.rejects(repo.cadastrar({ nome: ' ', email: 'a@exemplo.com' }), /nome/i);
-  await assert.rejects(repo.cadastrar({ nome: 'x'.repeat(81), email: 'a@exemplo.com' }), /nome/i);
-  await assert.rejects(repo.cadastrar({ nome: 'A', email: 'sem-arroba' }), /e-mail/i);
+  cliente.funcao = { data: { carteira: { id: CA, nome: 'Fictícia', metaBtc: null } }, error: null };
+  const carteira = await repo.cadastrar({ nome: ' Fictícia ', usuario: ' maria ', senha: 'ficticia-123' });
+  assert.deepEqual(carteira, { id: CA, nome: 'Fictícia', metaBtc: null });
+  assert.deepEqual(cliente.invocacoes, [['usuarios', { acao: 'criar', nome: 'Fictícia', usuario: 'maria', senha: 'ficticia-123' }]]);
   assert.equal(cliente.escritas().length, 0);
+  await repo.cadastrar({ nome: 'F', usuario: 'g@exemplo.com', senha: '' });
+  assert.equal('senha' in cliente.invocacoes[1][1], false);
 });
 
-test('cadastrar: não administrador recebe o erro do banco e nada além disso é tentado', async () => {
+test('redefinirSenha chama a função', async () => {
   const { cliente, repo } = montar();
-  cliente.falhas['carteiras.insert'] = { code: '42501', message: 'row-level security' };
-  await assert.rejects(repo.cadastrar({ nome: 'A', email: 'a@exemplo.com' }), /Sem permissão/);
-  assert.deepEqual(cliente.escritas().map((x) => x.tabela), ['carteiras']);
+  cliente.funcao = { data: { ok: true }, error: null };
+  await repo.redefinirSenha({ usuario: ' maria ', senha: 'ficticia-456' });
+  assert.deepEqual(cliente.invocacoes, [['usuarios', { acao: 'redefinirSenha', usuario: 'maria', senha: 'ficticia-456' }]]);
 });
 
-test('cadastrar: falha no membro é contada com clareza', async () => {
+test('erros da função chegam em português e sem o domínio interno', async () => {
   const { cliente, repo } = montar();
-  cliente.falhas['membros.insert'] = { code: '42501', message: 'row-level security' };
-  await assert.rejects(repo.cadastrar({ nome: 'Fictícia', email: 'f@exemplo.com' }), (e) => {
-    assert.match(e.message, /carteira "Fictícia" foi criada.*f@exemplo\.com.*Sem permissão/);
-    assert.equal(e.carteira.nome, 'Fictícia');
-    return true;
-  });
+  const tentar = () => repo.cadastrar({ nome: 'F', usuario: 'maria', senha: 'ficticia-123' });
+  const casos = [
+    [resposta(409, { erro: 'Usuário já existe' }), /^Usuário já existe$/],
+    [resposta(500, { erro: 'sobrou maria@cripto-scan.invalid' }), /^sobrou maria$/],
+    [resposta(401, { code: 401, message: 'Invalid JWT' }), /sessão expirou/],
+    [resposta(404, { code: 'NOT_FOUND', message: 'x' }), /não está publicada/],
+    [resposta(546, 'texto'), /erro 546/],
+    [{ name: 'FunctionsFetchError', context: new TypeError('Failed to fetch') }, /Não confirmei o resultado/],
+    [{ name: 'FunctionsRelayError', context: new Response('x', { status: 502 }) }, /Não confirmei o resultado/],
+  ];
+  for (const [error, esperado] of casos) {
+    cliente.funcao = { data: null, error };
+    await assert.rejects(tentar(), (e) => esperado.test(e.message));
+  }
+  cliente.rede['functions.invoke'] = true;
+  await assert.rejects(tentar(), /Não confirmei o resultado/);
+});
+
+test('trocarSenha usa a própria sessão', async () => {
+  const { cliente, repo } = montar();
+  await repo.trocarSenha('ficticia-789');
+  assert.deepEqual(cliente.trocas, [{ password: 'ficticia-789' }]);
+  cliente.falhas['auth.updateUser'] = { code: 'same_password' };
+  await assert.rejects(repo.trocarSenha('ficticia-789'), /diferente/);
+  cliente.falhas = {};
+  cliente.rede['auth.updateUser'] = true;
+  await assert.rejects(repo.trocarSenha('ficticia-789'), SEM_CONEXAO);
 });
 
 test('urlComprovante pede um link assinado curto', async () => {

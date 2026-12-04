@@ -1,6 +1,6 @@
 // Telas "Nova transação", correção e fila de revisão. O que é puro está em formulario.js e regras.js.
 // app.js importa este módulo e é importado de volta: só use o que vem dele dentro das funções.
-import { estado, redesenhar, recarregarCarteiras, geracaoDaTela, esc, descrever, quando, linkDoComprovante } from './app.js';
+import { estado, redesenhar, esc, descrever, quando, linkDoComprovante } from './app.js';
 import { OPERACOES, camposDe, montarRegistro } from './regras.js';
 import {
   valoresDoRegistro, montarCorrecoes, pendentes, ehPendente, agoraLocal, erroDoArquivo, medidasReduzidas, imagemGuardada, caminhoDeComprovante,
@@ -24,7 +24,7 @@ function criarDialogo(id) {
 }
 
 // Cada abertura troca o conteúdo; uma resposta atrasada de um formulário antigo não mexe no novo.
-function abrir(titulo, html) {
+export function abrir(titulo, html) {
   const d = criarDialogo('dlg');
   const corpo = document.createElement('div');
   corpo.innerHTML = `<div class="dlg-topo"><h2>${esc(titulo)}</h2><button type="button" data-fechar>Fechar</button></div>${html}`;
@@ -114,33 +114,33 @@ async function reduzirImagem(arquivo) {
 }
 
 // ---- formulário ----
-const campoHtml = ({ nome, rotulo, tipo, obrigatorio }, valor, dica) => `<label class="campo"><span>${esc(rotulo)}${obrigatorio ? '' : ' <i>(opcional)</i>'}</span>
+export const campoHtml = ({ nome, rotulo, tipo, obrigatorio }, valor, dica) => `<label class="campo"><span>${esc(rotulo)}${obrigatorio ? '' : ' <i>(opcional)</i>'}</span>
   <input name="${esc(nome)}" value="${esc(valor)}" autocomplete="off"${tipo === 'numero' ? ' inputmode="decimal"' : ''}${tipo === 'data' ? ' placeholder="dd/mm/aaaa hh:mm"' : ''}>
   ${dica ? `<small class="dica">${esc(dica)}</small>` : ''}<small class="erro" data-erro="${esc(nome)}" role="alert"></small></label>`;
 
 const ARQUIVO = `<label class="campo"><span>Comprovante (imagem até 5 MB)</span><input type="file" name="arquivo" accept="image/*">
   <small class="erro" data-erro="arquivo" role="alert"></small></label>`;
 
-const ler = (corpo) => Object.fromEntries([...corpo.querySelectorAll('input:not([type=file])')].map((i) => [i.name, i.value]));
+export const ler = (corpo) => Object.fromEntries([...corpo.querySelectorAll('input:not([type=file])')].map((i) => [i.name, i.value]));
 
-function mostrarErro(corpo, nome, texto) {
+export function mostrarErro(corpo, nome, texto) {
   const alvo = corpo.querySelector(`[data-erro="${nome}"]`) ?? corpo.querySelector('[data-erro="geral"]');
   alvo.textContent = texto;
   alvo.closest('.campo')?.querySelector('input')?.setAttribute('aria-invalid', 'true');
 }
 
-function limparErros(corpo) {
+export function limparErros(corpo) {
   for (const e of corpo.querySelectorAll('[data-erro]')) e.textContent = '';
   for (const i of corpo.querySelectorAll('[aria-invalid]')) i.removeAttribute('aria-invalid');
 }
 
-function mostrarErros(corpo, erros) {
+export function mostrarErros(corpo, erros) {
   for (const [nome, texto] of Object.entries(erros)) mostrarErro(corpo, nome, texto);
   corpo.querySelector('[aria-invalid]')?.focus();
 }
 
 // Desliga os botões antes de qualquer espera: o segundo toque não faz nada.
-async function umaVez(raiz, tarefa) {
+export async function umaVez(raiz, tarefa) {
   if (raiz.getAttribute('aria-busy') === 'true') return;
   const botoes = [...raiz.querySelectorAll('button')];
   const ocupar = (sim) => {
@@ -266,42 +266,6 @@ export function abrirCorrecao(registro) {
       };
     });
   }
-}
-
-// ---- novo usuário (administrador, só no Supabase) ----
-export function abrirNovoUsuario() {
-  if (!estado.admin || !estado.repo.cadastrar) return;
-  const { corpo, fechar } = abrir('Novo usuário', `<p class="dica">Cria uma carteira e libera o e-mail para ela. Quem for entrar com senha também precisa de uma conta criada no painel do Supabase.</p>
-    ${campoHtml({ nome: 'nome', rotulo: 'Nome', tipo: 'texto', obrigatorio: true }, '')}
-    ${campoHtml({ nome: 'email', rotulo: 'E-mail', tipo: 'texto', obrigatorio: true }, '')}
-    <p class="erro" data-erro="geral" role="alert"></p>
-    <div class="botoes"><button type="button" class="principal" data-enviar>Cadastrar</button></div>`);
-  let encerrado = false;
-  const geracao = geracaoDaTela();
-  const outraSessao = () => geracao !== geracaoDaTela();
-  const enviar = () => encerrado || umaVez(corpo, async () => {
-    if (outraSessao()) return;
-    limparErros(corpo);
-    let carteira;
-    try {
-      carteira = await estado.repo.cadastrar(ler(corpo));
-    } catch (e) {
-      if (outraSessao()) return;
-      mostrarErro(corpo, 'geral', e.message);
-      // A carteira já existe: repetir criaria outra.
-      if (e.carteira) {
-        encerrado = true;
-        corpo.querySelector('[data-enviar]').remove();
-        recarregarCarteiras(e.carteira.id, geracao);
-      }
-      return;
-    }
-    if (outraSessao()) return;
-    fechar();
-    recarregarCarteiras(carteira.id, geracao);
-  });
-  corpo.querySelector('[data-enviar]').onclick = enviar;
-  corpo.onkeydown = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') enviar(); };
 }
 
 // ---- fila do administrador ----

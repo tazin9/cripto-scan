@@ -8,7 +8,8 @@ import { carregarCotacoes } from './precos.js';
 import { moedasSemPrecoNoHistorico } from './historico.js';
 import { lerCotacaoManual, cotacaoEscolhida, avaliar, historicoNaMoeda } from './moeda.js';
 import { ehPendente, imagemGuardada, caminhoDeComprovante } from './formulario.js';
-import { abrirNovaTransacao, abrirCorrecao, abrirNovoUsuario, verComprovante, desenharFila } from './telas-envio.js';
+import { abrirNovaTransacao, abrirCorrecao, verComprovante, desenharFila } from './telas-envio.js';
+import { abrirNovoUsuario, abrirRedefinirSenha, abrirTrocarSenha } from './telas-usuarios.js';
 
 // Só o acesso a localStorage já pode lançar (cookies bloqueados, iframe isolado).
 function armazenamentoDoNavegador() {
@@ -407,6 +408,8 @@ function ligarControles() {
   ligarCambio();
   $('nova').onclick = abrirNovaTransacao;
   $('novo-usuario').onclick = abrirNovoUsuario;
+  $('redefinir-senha').onclick = abrirRedefinirSenha;
+  $('trocar-senha').onclick = abrirTrocarSenha;
   $('notes').onclick = (e) => { if (e.target.dataset?.tentar !== undefined) redesenhar(); };
   $('tx').onclick = (e) => {
     const { ver, corrigir } = e.target.dataset ?? {};
@@ -484,12 +487,12 @@ function limparCarteira() {
   apagarNumeros();
   notas([]);
   $('carteira').innerHTML = '';
-  $('novo-usuario').hidden = true;
+  $('novo-usuario').hidden = $('redefinir-senha').hidden = $('trocar-senha').hidden = true;
   desenharFila($('fila')); // sem administrador: esvazia e descarta leituras atrasadas
 }
 
-// Há algo preenchido que se perderia ao trocar de tela?
-const haDigitado = () => Boolean(document.querySelector('#dlg[open] input'))
+// Há algo preenchido (ou uma senha recém-criada) que se perderia ao trocar de tela?
+const haDigitado = () => Boolean(document.querySelector('#dlg[open] input, #dlg[open] [data-guardar]'))
   || [...document.querySelectorAll('#fila input[name=motivo]')].some((i) => i.value.trim());
 
 async function iniciarDemo() {
@@ -512,9 +515,11 @@ async function iniciarReal(config) {
     repo: estado.repo,
     limparCarteira,
     haDigitado,
+    trocarSenha: abrirTrocarSenha,
     async mostrarCarteira(eu, carteiras) {
       estado.admin = eu.admin;
-      $('novo-usuario').hidden = !eu.admin;
+      $('novo-usuario').hidden = $('redefinir-senha').hidden = !eu.admin;
+      $('trocar-senha').hidden = !eu.senha;
       $('sair').hidden = false;
       $('tx').innerHTML = '<div class="empty">Carregando a carteira…</div>';
       listarCarteiras(carteiras);

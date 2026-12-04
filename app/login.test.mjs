@@ -58,7 +58,7 @@ test('retorno do Google com erro ou código é reconhecido', () => {
 });
 
 test('mensagens de login em português, sem repetir o texto do servidor', () => {
-  assert.equal(mensagemDeLogin({ code: 'invalid_credentials', message: 'Invalid login credentials' }), 'E-mail ou senha incorretos.');
+  assert.equal(mensagemDeLogin({ code: 'invalid_credentials', message: 'Invalid login credentials' }), 'Usuário ou senha incorretos.');
   assert.match(mensagemDeLogin({ code: 'email_not_confirmed' }), /não confirmado/);
   assert.match(mensagemDeLogin({ status: 429 }), /Muitas tentativas/);
   assert.match(mensagemDeLogin(new TypeError('Failed to fetch')), /Sem conexão/);
