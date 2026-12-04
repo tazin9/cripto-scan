@@ -36,7 +36,7 @@ São guardados como `usuario@cripto-scan.invalid`, um domínio que não existe: 
 ## Configuração do Auth
 
 - **"Confirm email" deve ficar ligado.** Sem ele, qualquer pessoa se cadastraria com o e-mail de outra.
-- O endereço do site precisa estar em *Redirect URLs* para a volta do Google (no teste local, `http://localhost:8765/`).
+- O endereço do site precisa estar em *Site URL* e em *Redirect URLs* para a volta do Google.
 
 ## Testes
 

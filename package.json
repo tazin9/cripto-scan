@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test testes/",
-    "montar": "node scripts/montar.mjs",
-    "servir": "node scripts/servir.mjs"
+    "montar": "node scripts/montar.mjs"
   }
 }
