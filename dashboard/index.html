@@ -22,6 +22,12 @@ h1{font-size:clamp(26px,4vw,36px);line-height:1.05;letter-spacing:-.02em;margin:
 .rate{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-size:14px}
 .rate input{font:inherit;font-size:16px;width:7.5em;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .rate b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ticker{display:flex;flex-wrap:wrap;gap:6px 32px;align-items:baseline;padding:10px 14px;margin-bottom:12px;border-radius:8px;background:var(--panel);font-variant-numeric:tabular-nums}
+.ticker span{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.ticker small{font-size:13px;font-weight:600;color:var(--mute)}
+.ticker small.btc-k{color:var(--btc)}
+.ticker b{font-size:18px;white-space:nowrap}
+.ticker em{font-style:normal;font-size:14px;color:var(--mute);white-space:nowrap}
 .notes{display:grid;gap:8px}
 .note{background:var(--warn);border-radius:8px;padding:10px 14px;font-size:15px}
 .note button{font:inherit;font-weight:600;margin-left:8px;border:1px solid currentColor;background:transparent;color:inherit;border-radius:6px;padding:4px 10px;cursor:pointer}
@@ -87,6 +93,10 @@ th:first-child,td:first-child{text-align:left;font-weight:600}
 
 <main>
   <section class="band" style="padding-bottom:0">
+    <div class="ticker" aria-label="Preços de hoje">
+      <span><small class="btc-k">BTC</small><b id="t-btc">—</b><em id="t-btc-usd"></em></span>
+      <span><small>Dólar</small><b id="t-usd">—</b></span>
+    </div>
     <div class="notes" id="notes"></div>
     <div class="figs">
       <div><div class="fig-k">Patrimônio hoje</div><div class="fig-v" id="f-pat">—</div><div class="fig-s" id="f-pat-s">&nbsp;</div></div>
@@ -213,6 +223,13 @@ function render() {
   const pf = computePortfolio(txs, cot);
   const v = valuate(pf, cot, { moeda: st.moeda, usdbrl: rate, usdbrlAuto: auto });
   st.view = { txs, cot, pf, v, rate };
+
+  // barra de preços de hoje: sempre da aba Cotações, independente da moeda escolhida
+  const q = cot.prices.BTC?.ok ? cot.prices.BTC : null;
+  const fmt = (sim, n) => (n ? sim + ' ' + nf(2).format(n) : '—');
+  $('t-btc').textContent = fmt('R$', q?.brl);
+  $('t-btc-usd').textContent = q?.usd ? fmt('US$', q.usd) : '';
+  $('t-usd').textContent = fmt('R$', auto);
 
   const msgs = [];
   if (e) msgs.push(`⚠ A última leitura falhou; mostrando os dados anteriores. ${esc(ERR[e.code] || '')} <button>Tentar de novo</button>`);
