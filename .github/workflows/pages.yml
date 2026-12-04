@@ -1,0 +1,40 @@
+name: Publicar site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Testes
+        run: node --test dashboard/engine.test.mjs app/*.test.mjs supabase/functions/usuarios/*.test.mjs
+      - name: Configuração (sem variáveis, publica a demonstração)
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            node -e 'const {SUPABASE_URL:u,SUPABASE_PUBLISHABLE_KEY:k}=process.env; if(!k.startsWith("sb_publishable_")) throw new Error("use a chave publicável"); require("fs").writeFileSync("app/config.js", `export const SUPABASE_URL = ${JSON.stringify(u)};\nexport const SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(k)};\n`)'
+          fi
+      - run: node app/montar.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app-gerado
+      - id: deploy
+        uses: actions/deploy-pages@v4

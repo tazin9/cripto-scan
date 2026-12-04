@@ -1,0 +1,20 @@
+# Uma consulta por dia, para reduzir o risco de o projeto gratuito do Supabase ser pausado. Não é garantia.
+name: Manter o banco ativo
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  consulta:
+    runs-on: ubuntu-latest
+    if: vars.SUPABASE_URL != ''
+    steps:
+      - env:
+          URL: ${{ vars.SUPABASE_URL }}
+          KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        # Sem login a leitura é recusada (401) pelas regras de acesso: é o esperado.
+        run: |
+          codigo=$(curl -s -o /dev/null -w '%{http_code}' -m 30 "$URL/rest/v1/carteiras?select=id&limit=1" -H "apikey: $KEY")
+          echo "resposta: $codigo"
+          case "$codigo" in 200|401|403) ;; *) exit 1 ;; esac

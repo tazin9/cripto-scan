@@ -4,6 +4,22 @@ Sistema pessoal para acompanhar movimentações de bitcoin e outras criptos comp
 
 > Este repositório guarda **só o código e as instruções**. Não tem transações, prints de comprovantes nem dados da planilha. IDs de planilha e de pastas do Drive aparecem como marcadores (`COLE_AQUI_O_ID_DA_PLANILHA`, `<ID_DA_PLANILHA>`, `<ID_PASTA_...>`).
 
+## Site com login (Supabase)
+
+A pasta `app/` é um site em que cada pessoa entra (Google, ou usuário e senha criados pelo administrador), vê a própria carteira e envia transações, que o administrador aprova ou recusa. Sem configuração, ele abre como demonstração com dados fictícios.
+
+Para montar a sua instância:
+
+1. Crie um projeto no Supabase e aplique os arquivos de `supabase/migrations/`, em ordem.
+2. Publique a função `supabase/functions/usuarios` (veja `supabase/README.md`).
+3. No Auth, ligue o Google e o e-mail, mantenha **"Confirm email" ligado** e cadastre o endereço do seu site em *Redirect URLs*.
+4. Inclua o seu e-mail, em minúsculas, na tabela `administradores`.
+5. No GitHub, crie as variáveis `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (somente a chave **publicável**) e ligue o Pages com origem "GitHub Actions".
+
+Para testar no computador: copie `app/config.exemplo.js` para `app/config.js`, rode `node app/montar.mjs` e `node app/servir.mjs`, e abra `http://localhost:8765`.
+
+O restante deste README descreve o sistema anterior, com planilha do Google e dashboard no claude.ai, que continua disponível.
+
 ## Como o sistema funciona
 
 ```
