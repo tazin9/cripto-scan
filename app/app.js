@@ -3,6 +3,7 @@ import { parseTransacoes, computePortfolio, valuate, history } from './engine.js
 import { linhasDeTransacoes } from './dados.js';
 import { criarRepositorio } from './repositorio-memoria.js';
 import { carregarCotacoes } from './precos.js';
+import { moedasSemPrecoNoHistorico } from './historico.js';
 
 // Só o acesso a localStorage já pode lançar (cookies bloqueados, iframe isolado).
 function armazenamentoDoNavegador() {
@@ -191,6 +192,12 @@ function desenharGrafico() {
   }
   const dias = PERIODOS.find((p) => p[0] === periodo)[2];
   const pts = history(tela.txs, tela.cot).filter((p) => p.valorBRL > 0 || p.aportadoBRL > 0).slice(-dias);
+  // Com menos pontos que o período, confere tudo: o filtro acima pode ter escondido dias sem preço.
+  const faltam = moedasSemPrecoNoHistorico(tela.txs, tela.cot, pts.length < dias ? '' : pts[0].date);
+  if (faltam.length) {
+    caixa.innerHTML = `<div class="empty">Histórico incompleto: falta o preço de ${esc(faltam.join(', '))}.</div>`;
+    return;
+  }
   if (pts.length < 2) {
     caixa.innerHTML = '<div class="empty">O histórico aparece a partir do segundo dia com cotação.</div>';
     return;
