@@ -32,6 +32,7 @@ Dashboard (artifact do Claude) ──lê ao vivo──► abas Transações e Co
 | `dashboard/index.html` | A página do dashboard (artifact do Claude). Lê a planilha pelo conector Google Sheets (capability `mcp`, ferramenta `get_values`). O ID da planilha fica na constante `SHEET`. |
 | `dashboard/engine.js` | Motor de cálculo, só funções puras: lê números/datas pt_BR, saldos, preço médio, lucro realizado e não realizado, taxas, histórico. |
 | `dashboard/engine.test.mjs` | Testes do motor com dados **fictícios**. Rodar: `node --test dashboard/engine.test.mjs` (Node 18+). |
+| `dashboard/package.json` | Diz ao Node que `engine.js` é um módulo ES (`import`/`export`), para os testes rodarem em qualquer versão. Não entra no artifact. |
 | `dashboard/plano-construcao.md` | Plano de construção do dashboard, tarefa a tarefa, incluindo o layout e as fórmulas da aba Cotações. |
 | `docs/CLAUDE.md` | Instruções para o Claude: onde estão as coisas, colunas da planilha e regras de lançamento. |
 | `docs/checklist-lancamentos.md` | Passo a passo para lançar cada tipo de comprovante (trade, depósito, saque, conversão). |
@@ -45,6 +46,23 @@ Dashboard (artifact do Claude) ──lê ao vivo──► abas Transações e Co
 2. Em `dashboard/index.html`, troque `COLE_AQUI_O_ID_DA_PLANILHA` pelo ID da sua planilha (o trecho entre `/d/` e `/edit` no link).
 3. Publique `index.html` e `engine.js` como artifact no claude.ai com a capability `mcp` liberando `Google Sheets` → `get_values`, e conecte o Google Sheets em claude.ai → Configurações → Conectores.
 4. Nos arquivos de `docs/` e `skills/`, troque os marcadores `<...>` pelos IDs das suas pastas e da sua planilha. As skills sobem em claude.ai → Customize → Skills.
+
+## Gerenciar mais de uma pessoa
+
+Dá para usar o mesmo sistema para acompanhar a carteira de outras pessoas (família, amigos), cada uma vendo **só a sua**. O código é o mesmo; o que muda por pessoa é a planilha, a pasta no Drive e o link do dashboard.
+
+**Por que os dados ficam separados:** o dashboard não guarda nada. Ele lê a planilha com a conta Google **de quem abre o link**, pelo conector Google Sheets. Se uma pessoa abrir o link de outra, a página dá erro de acesso, porque aquela planilha não está compartilhada com ela. Quem protege os dados é o compartilhamento do Google, não o segredo do link.
+
+**Para cada pessoa:**
+
+1. **Drive:** crie uma pasta `data-base` só dela, com a subpasta `Comprovantes`.
+2. **Planilha:** crie uma planilha só dela, com as abas Transações, Listas e Cotações (copie a sua e apague as linhas de Transações). Compartilhe a pasta e a planilha **só com essa pessoa** (leitura basta) e com quem vai lançar.
+3. **Dashboard:** copie `dashboard/index.html`, troque `COLE_AQUI_O_ID_DA_PLANILHA` pelo ID da planilha dela e, se quiser, ponha o nome dela no `<title>` e no `<h1>`. Publique essa cópia + `engine.js` como um **artifact novo** (um por pessoa) e mande a cada um **só o link dele**.
+4. **Lançamentos:** na skill `backup-comprovante`, acrescente uma tabela com a planilha, a pasta Comprovantes e a conta de cada pessoa, e um passo inicial: "de quem é este comprovante?" (se não estiver claro, perguntar com um menu de opções). Daí em diante, ler e gravar só na planilha daquela pessoa.
+
+**Para ver o dashboard,** cada pessoa precisa de uma conta no claude.ai com o conector **Google Sheets** ligado (Configurações → Conectores), entrando com a conta Google que tem acesso à planilha dela.
+
+**Dica:** guarde os IDs de cada pessoa fora do repositório (por exemplo, um `config.json` por pessoa listado no `.gitignore`). Ao melhorar o `index.html`, gere de novo a cópia de cada pessoa e republique cada artifact.
 
 ## Regras principais
 
