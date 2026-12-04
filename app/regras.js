@@ -38,10 +38,15 @@ export function camposDe(operacao) {
 const AMBIGUO = /^[1-9]\d{0,2}\.\d{3}$/;
 const ERRO_AMBIGUO = 'Use vírgula para decimais: 298.000 é duzentos e noventa e oito mil? Escreva 298000 ou 298,000.';
 
+// Com vírgula, só o formato pt-BR: o parseNum leria '298,000.00' como 298.
+const COM_VIRGULA = /^-?(\d+|\d{1,3}(\.\d{3})+)?,\d*$/;
+const ERRO_FORMATO = 'Número inválido. Use o formato 1.234,56';
+
 export function lerValor(texto) {
   // Mesma limpeza do parseNum, para "R$ 298.000" não escapar do teste.
   const limpo = String(texto ?? '').trim().replace(/\s/g, '').replace(/^R\$|^US\$|^\$/, '');
   if (AMBIGUO.test(limpo)) return { valor: null, erro: ERRO_AMBIGUO };
+  if (limpo.includes(',') && !COM_VIRGULA.test(limpo)) return { valor: null, erro: ERRO_FORMATO };
   const valor = parseNum(limpo);
   return valor === null ? { valor: null, erro: 'Número inválido' } : { valor, erro: null };
 }

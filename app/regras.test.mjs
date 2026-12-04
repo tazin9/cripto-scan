@@ -56,6 +56,12 @@ test('campos por operação', () => {
 test('formatos de número aceitos', () => {
   assert.deepEqual(['298.000,00','298000','0,00033','0.00033','298,000'].map((t) => lerValor(t).valor), [298000,298000,0.00033,0.00033,298]);
 });
+test('formato americano ou malformado é recusado', () => {
+  for (const ruim of ['1,234.56','298,000.00','1.29,5','1,234,567','R$ 298,000.00']) {
+    assert.deepEqual(lerValor(ruim), { valor:null, erro:'Número inválido. Use o formato 1.234,56' }, ruim);
+  }
+  assert.equal(montarRegistro('compra', { ...compra, preco:'298,000.00' }, ctx).registro, null);
+});
 test('mensagem de ambiguidade, mesmo com R$ e espaços', () => {
   const msg = 'Use vírgula para decimais: 298.000 é duzentos e noventa e oito mil? Escreva 298000 ou 298,000.';
   assert.deepEqual(lerValor('298.000'), { valor:null, erro:msg });
