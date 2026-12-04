@@ -39,23 +39,45 @@ const AMBIGUO = /^[1-9]\d{0,2}\.\d{3}$/;
 const ERRO_AMBIGUO = 'Use vírgula para decimais: 298.000 é duzentos e noventa e oito mil? Escreva 298000 ou 298,000.';
 
 // Com vírgula, só o formato pt-BR: o parseNum leria '298,000.00' como 298.
-const COM_VIRGULA = /^-?(\d+|\d{1,3}(\.\d{3})+)?,\d*$/;
+const COM_VIRGULA = /^-?(\d+|[1-9]\d{0,2}(\.\d{3})+)?,\d*$/;
+// Sem vírgula, dois ou mais pontos só como milhar: o parseNum leria '298.000.00' como 29800000.
+const VARIOS_PONTOS = /\..*\./;
+const SO_MILHAR = /^-?[1-9]\d{0,2}(\.\d{3})+$/;
 const ERRO_FORMATO = 'Número inválido. Use o formato 1.234,56';
 
 export function lerValor(texto) {
   // Mesma limpeza do parseNum, para "R$ 298.000" não escapar do teste.
   const limpo = String(texto ?? '').trim().replace(/\s/g, '').replace(/^R\$|^US\$|^\$/, '');
   if (AMBIGUO.test(limpo)) return { valor: null, erro: ERRO_AMBIGUO };
-  if (limpo.includes(',') && !COM_VIRGULA.test(limpo)) return { valor: null, erro: ERRO_FORMATO };
+  const malformado = limpo.includes(',') ? !COM_VIRGULA.test(limpo) : VARIOS_PONTOS.test(limpo) && !SO_MILHAR.test(limpo);
+  if (malformado) return { valor: null, erro: ERRO_FORMATO };
   const valor = parseNum(limpo);
   return valor === null ? { valor: null, erro: 'Número inválido' } : { valor, erro: null };
 }
 
-// 'dd/mm/aaaa hh:mm[:ss]' -> 'AAAA-MM-DDTHH:MM:SS' (sem conversão de fuso), ou null.
+const CAMPOS_DE_MOEDA = ['moeda', 'cotada', 'deMoeda', 'paraMoeda', 'moedaTaxa'];
+const APELIDOS = new Map([['R$', 'BRL'], ['REAL', 'BRL'], ['REAIS', 'BRL'], ['US$', 'USD']]);
+const CODIGO = /^[A-Z0-9]{2,10}$/;
+const ERRO_MOEDA = 'Use o código da moeda (ex.: BTC, BRL, USDT)';
+
+// Texto já sem espaços nas pontas -> código da moeda, ou null.
+function lerMoeda(texto) {
+  const maiusculas = texto.toUpperCase();
+  const codigo = APELIDOS.get(maiusculas) ?? maiusculas;
+  return CODIGO.test(codigo) ? codigo : null;
+}
+
+// Folga para arredondamento da corretora. O motor usa só o total.
+const FOLGA_TOTAL = 0.01;
+const aproximado = (n) => n.toLocaleString('pt-BR', n >= 1
+  ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+  : { maximumSignificantDigits: 8 });
+
+// 'd/m/aaaa h:mm[:ss]' -> 'AAAA-MM-DDTHH:MM:SS' (sem conversão de fuso), ou null.
 function lerDataHora(texto) {
-  const m = texto.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?$/);
+  const m = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
   if (!m) return null;
-  const [, dia, mes, ano, hora, min, seg = '00'] = m;
+  const [dia, mes, ano, hora, min, seg] = m.slice(1).map((parte = '00') => parte.padStart(2, '0'));
   const iso = `${ano}-${mes}-${dia}T${hora}:${min}:${seg}`;
   const d = new Date(Date.UTC(+ano, mes - 1, +dia, +hora, +min, +seg));
   // O Date "rola" datas inexistentes (31/02 vira março): só vale se voltar igual.
@@ -86,36 +108,45 @@ export function montarRegistro(operacao, form, { carteiraId, temComprovante, ago
       else if (nome === 'taxa' && valor < 0) erros[nome] = 'Não pode ser negativa';
       else if (nome !== 'taxa' && valor <= 0) erros[nome] = 'Deve ser maior que zero';
       else v[nome] = valor;
+    } else if (CAMPOS_DE_MOEDA.includes(nome)) {
+      const codigo = lerMoeda(texto[nome]);
+      if (!codigo) erros[nome] = ERRO_MOEDA;
+      else v[nome] = codigo;
     } else if (tipo === 'data') {
       const iso = lerDataHora(texto[nome]);
-      if (!iso) erros[nome] = 'Data inválida';
+      if (!iso) erros[nome] = 'Data inválida. Use dd/mm/aaaa hh:mm';
       else if (iso > agora) erros[nome] = 'Data no futuro';
       else v[nome] = iso;
     }
   }
   if (v.taxa > 0 && !texto.moedaTaxa) erros.moedaTaxa = 'Informe a moeda da taxa';
+  if (v.moeda && v.moeda === v.cotada) erros.cotada = 'A moeda cotada deve ser diferente da moeda';
+  if (v.deMoeda && v.deMoeda === v.paraMoeda) erros.paraMoeda = 'A moeda de destino deve ser diferente da de origem';
+  const esperado = v.quantidade * v.preco; // NaN se faltar um dos dois: a comparação dá falso
+  if (Math.abs(esperado - v.total) / v.total > FOLGA_TOTAL) {
+    erros.total = `Total não bate com quantidade × preço (≈ ${aproximado(esperado)})`;
+  }
   if (Object.keys(erros).length) return { registro: null, erros };
 
-  const moeda = (nome) => texto[nome].toUpperCase();
   let dados;
   if (operacao === 'compra' || operacao === 'venda') {
     dados = {
-      tipo: 'Trade', par: `${moeda('moeda')}/${moeda('cotada')}`, lado: operacao === 'compra' ? 'Compra' : 'Venda',
+      tipo: 'Trade', par: `${v.moeda}/${v.cotada}`, lado: operacao === 'compra' ? 'Compra' : 'Venda',
       preco: v.preco, quantidade: v.quantidade, total: v.total,
     };
   } else if (operacao === 'conversao') {
     dados = {
-      tipo: 'Conversão', par: `${moeda('paraMoeda')}/${moeda('deMoeda')}`, lado: 'Compra',
+      tipo: 'Conversão', par: `${v.paraMoeda}/${v.deMoeda}`, lado: 'Compra',
       preco: v.deQuantidade / v.paraQuantidade, quantidade: v.paraQuantidade, total: v.deQuantidade,
     };
   } else {
-    dados = { tipo: operacao === 'deposito' ? 'Depósito' : 'Saque', par: moeda('moeda'), quantidade: v.valor };
+    dados = { tipo: operacao === 'deposito' ? 'Depósito' : 'Saque', par: v.moeda, quantidade: v.valor };
   }
 
   const registro = {
     ...base, ...dados,
     numOrdem: texto.numOrdem || `PROV-${gerarId()}`,
-    dataHora: v.dataHora, taxa: v.taxa ?? 0, moedaTaxa: moeda('moedaTaxa'), obs: texto.obs,
+    dataHora: v.dataHora, taxa: v.taxa ?? 0, moedaTaxa: v.moedaTaxa ?? '', obs: texto.obs,
     estado: 'em_revisao',
   };
   return { registro, erros: {} };

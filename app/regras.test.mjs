@@ -19,7 +19,7 @@ test('compra vira Trade em revisão com número provisório', () => {
 test('ponto de milhar ambíguo é recusado', () => assert.match(lerValor('298.000').erro, /vírgula/));
 test('zero antes do ponto é decimal', () => assert.equal(lerValor('0.001').valor, 0.001));
 test('data inexistente e futura', () => {
-  assert.equal(montarRegistro('compra', { ...compra, dataHora:'31/02/2026 10:00' }, ctx).erros.dataHora, 'Data inválida');
+  assert.equal(montarRegistro('compra', { ...compra, dataHora:'31/02/2026 10:00' }, ctx).erros.dataHora, 'Data inválida. Use dd/mm/aaaa hh:mm');
   assert.equal(montarRegistro('compra', { ...compra, dataHora:'05/12/2026 10:00' }, ctx).erros.dataHora, 'Data no futuro');
 });
 test('conversão', () => {
@@ -109,7 +109,7 @@ test('limites de valores e taxa', () => {
 test('formato e limites de data', () => {
   const data = (dataHora) => montarRegistro('compra', { ...compra, dataHora }, ctx);
   for (const ruim of ['2026-12-03 10:00','03/12/2026','03/12/2026 24:00','03/12/2026 10:60','29/02/2026 10:00','01/13/2026 10:00']) {
-    assert.equal(data(ruim).erros.dataHora, 'Data inválida', ruim);
+    assert.equal(data(ruim).erros.dataHora, 'Data inválida. Use dd/mm/aaaa hh:mm', ruim);
   }
   assert.equal(data('29/02/2024 10:00').registro.dataHora, '2024-02-29T10:00:00');
   assert.deepEqual(data('04/12/2026 12:00:00').erros, {});
@@ -159,3 +159,65 @@ test('admin corrige aprovada sem mudar o estado', () => {
 });
 test('ação desconhecida é recusada', () =>
   assert.throws(() => mudarEstado(montarRegistro('compra', compra, ctx).registro, 'apagar', { admin:true })));
+test('pontos fora do agrupamento de milhar são recusados', () => {
+  const erro = 'Número inválido. Use o formato 1.234,56';
+  for (const ruim of ['298.000.00','1.234.56','0.001,5','0.001.000','1234.567.890','1..000','01.234,5','R$ 298.000.00']) {
+    assert.deepEqual(lerValor(ruim), { valor:null, erro }, ruim);
+  }
+  assert.deepEqual(['1.234.567','-1.234.567','298.000,00','0,00033','298,000','0.001','1234,5'].map((t) => lerValor(t).valor),
+    [1234567,-1234567,298000,0.00033,298,0.001,1234.5]);
+});
+test('apelidos de real e dólar viram o código da moeda', () => {
+  for (const apelido of ['R$',' r$ ','Real','reais','brl']) {
+    const r = montarRegistro('deposito', { ...deposito, moeda:apelido }, ctx).registro;
+    assert.equal(r.par, 'BRL', apelido);
+  }
+  assert.equal(montarRegistro('deposito', { ...deposito, moeda:'us$' }, ctx).registro.par, 'USD');
+  const r = montarRegistro('compra', { ...compra, cotada:'R$', taxa:'1', moedaTaxa:'reais' }, ctx).registro;
+  assert.deepEqual([r.par, r.moedaTaxa], ['BTC/BRL','BRL']);
+  assert.equal(montarRegistro('conversao', { ...conversao, deMoeda:'US$' }, ctx).registro.par, 'BTC/USD');
+});
+test('código de moeda inválido é recusado em todos os campos de moeda', () => {
+  const erro = 'Use o código da moeda (ex.: BTC, BRL, USDT)';
+  for (const ruim of ['$','B','BTC/BRL','dólar','bit coin','ABCDEFGHIJK']) {
+    assert.equal(montarRegistro('deposito', { ...deposito, moeda:ruim }, ctx).erros.moeda, erro, ruim);
+  }
+  assert.equal(montarRegistro('compra', { ...compra, cotada:'R' }, ctx).erros.cotada, erro);
+  assert.equal(montarRegistro('conversao', { ...conversao, deMoeda:'?' }, ctx).erros.deMoeda, erro);
+  assert.equal(montarRegistro('conversao', { ...conversao, paraMoeda:'bit-coin' }, ctx).erros.paraMoeda, erro);
+  assert.equal(montarRegistro('compra', { ...compra, moedaTaxa:'%' }, ctx).erros.moedaTaxa, erro);
+  assert.equal(montarRegistro('deposito', { ...deposito, moeda:'1INCH' }, ctx).registro.par, '1INCH');
+});
+test('as duas moedas da operação precisam ser diferentes', () => {
+  const conv = montarRegistro('conversao', { ...conversao, deMoeda:'btc', paraMoeda:' BTC ' }, ctx);
+  assert.equal(conv.registro, null);
+  assert.equal(conv.erros.paraMoeda, 'A moeda de destino deve ser diferente da de origem');
+  for (const op of ['compra','venda']) {
+    const { registro, erros } = montarRegistro(op, { ...compra, moeda:'brl', cotada:'R$' }, ctx);
+    assert.equal(registro, null);
+    assert.equal(erros.cotada, 'A moeda cotada deve ser diferente da moeda');
+  }
+});
+test('total precisa bater com quantidade × preço, com folga de 1%', () => {
+  for (const op of ['compra','venda']) {
+    const { registro, erros } = montarRegistro(op, { ...compra, total:'9834' }, ctx);
+    assert.equal(registro, null);
+    assert.deepEqual(erros, { total:'Total não bate com quantidade × preço (≈ 98,34)' });
+  }
+  const dez = { ...compra, quantidade:'10', preco:'1000' };
+  for (const total of ['10000','9950','10100']) assert.deepEqual(montarRegistro('compra', { ...dez, total }, ctx).erros, {}, total);
+  for (const total of ['9900','10102']) {
+    assert.equal(montarRegistro('compra', { ...dez, total }, ctx).erros.total, 'Total não bate com quantidade × preço (≈ 10.000,00)', total);
+  }
+  const pequeno = montarRegistro('compra', { ...compra, cotada:'btc', moeda:'eth', quantidade:'0,01', preco:'0,052', total:'0,52' }, ctx);
+  assert.equal(pequeno.erros.total, 'Total não bate com quantidade × preço (≈ 0,00052)');
+});
+test('data com um dígito em dia, mês e hora é completada', () => {
+  const data = (dataHora) => montarRegistro('compra', { ...compra, dataHora }, ctx);
+  assert.equal(data('3/9/2026 9:05').registro.dataHora, '2026-09-03T09:05:00');
+  assert.equal(data('03/12/2026 7:00:09').registro.dataHora, '2026-12-03T07:00:09');
+  for (const ruim of ['3/12/2026','3/12/26 10:00','3/12/2026 10:5','31/2/2026 9:00','003/12/2026 10:00']) {
+    assert.equal(data(ruim).erros.dataHora, 'Data inválida. Use dd/mm/aaaa hh:mm', ruim);
+  }
+  assert.equal(data('5/12/2026 9:00').erros.dataHora, 'Data no futuro');
+});
