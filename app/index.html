@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carteira Cripto (demonstração)</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mesmo visual de dashboard/index.html */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141210);--ink:light-dark(#141210,#f3efe8);--mute:light-dark(#6b6660,#a39d94);--line:light-dark(#e6e2dc,#2c2925);--panel:light-dark(#f7f5f2,#1c1a17);--btc:light-dark(#e8830c,#f7931a);--up:light-dark(#1d7a46,#4cc27e);--down:light-dark(#b8322a,#ef6b62);--warn:light-dark(#fff3d6,#3a2c10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;margin:0;overflow-x:clip}
+.demo{background:var(--ink);color:var(--bg);text-align:center;font-size:14px;font-weight:600;padding:6px 16px}
+.band{padding-block:20px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+.controles{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.controles select{font:inherit;font-size:16px;font-weight:600;max-width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.chave{display:flex;gap:8px;align-items:center;min-height:40px;font-size:15px;cursor:pointer}
+.chave input{width:20px;height:20px;margin:0;accent-color:var(--btc)}
+.acoes{display:flex;flex-wrap:wrap;gap:8px}
+.acoes:empty{display:none}
+.ticker{display:flex;flex-wrap:wrap;gap:6px 32px;align-items:baseline;padding:10px 14px;margin-bottom:12px;border-radius:8px;background:var(--panel);font-variant-numeric:tabular-nums}
+.ticker span{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.ticker small{font-size:13px;font-weight:600;color:var(--mute)}
+.ticker small.btc-k{color:var(--btc)}
+.ticker b{font-size:18px;white-space:nowrap}
+.ticker em{font-style:normal;font-size:14px;color:var(--mute);white-space:nowrap}
+.notes{display:grid;gap:8px}
+.note{background:var(--warn);border-radius:8px;padding:10px 14px;font-size:15px;overflow-wrap:anywhere}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15em,100%),1fr));gap:24px;padding-top:28px}
+.fig-k{font-size:15px;color:var(--mute);font-weight:500}
+.fig-v{font-size:clamp(34px,5.4vw,56px);font-weight:700;letter-spacing:-.02em;line-height:1.05;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fig-s{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fig-s.fora{background:var(--warn);border-radius:6px;padding:4px 8px;margin-top:4px}
+.revisao{margin-top:14px;font-size:15px;font-weight:600}
+.up{color:var(--up)}.down{color:var(--down)}
+.btc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 24px;align-items:center;margin-top:24px;padding:18px 20px;border-radius:12px;background:var(--panel);border-left:6px solid var(--btc)}
+.btc-r{display:flex;flex-wrap:wrap;gap:8px 32px;font-size:15px;color:var(--mute)}
+.btc-r span{display:grid;gap:2px}
+.btc-r b{color:var(--ink);font-size:28px;font-weight:700;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.btc-q{display:grid;gap:2px;align-self:end;font-size:28px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.btc-q small{font-size:15px;color:var(--mute);font-weight:500}
+.goal{grid-column:1/-1;display:grid;gap:6px;font-size:14px;color:var(--mute)}
+.goal-t{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.goal-t i{display:block;height:100%;background:var(--btc);border-radius:5px}
+.fees{margin-top:14px;font-size:15px;color:var(--mute)}
+.fees b{color:var(--ink);font-variant-numeric:tabular-nums}
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:16px 0;font-size:20px;font-weight:600;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:26px;font-weight:400;color:var(--mute)}
+details[open]>summary::after{content:"−"}
+.acc{padding-bottom:20px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th{text-align:right;font-weight:500;color:var(--mute);font-size:13px;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;font-weight:600}
+.pie{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px;align-items:center}
+.legend{display:grid;gap:8px}
+.legend div{display:grid;grid-template-columns:14px auto 1fr auto;gap:10px;align-items:center;font-variant-numeric:tabular-nums}
+.legend i{width:14px;height:14px;border-radius:3px}
+.legend span:last-child{text-align:right;font-weight:600}
+.periods{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.periods button{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:6px 12px;min-height:36px;cursor:pointer}
+.periods button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chart{position:relative;height:300px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%}
+.chart text{font:13px "Hanken Grotesk",sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.tx-linha{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;overflow-wrap:anywhere}
+.tx-linha .d{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tx-linha a{color:var(--btc);font-weight:600}
+.tx-linha small{display:block;color:var(--mute);font-size:13px}
+.selo{display:inline-block;margin-left:8px;border-radius:6px;padding:0 8px;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--panel)}
+.selo.em_revisao{background:var(--warn);border-color:transparent}
+.selo.recusada{color:var(--down);border-color:currentColor}
+.foot{color:var(--mute);font-size:13px;padding-block:24px 40px}
+.empty{color:var(--mute);padding:24px 0}
+@media(max-width:600px){.pie{grid-template-columns:1fr}.pie svg{max-width:240px;margin:0 auto}.btc{grid-template-columns:1fr}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:400}.stack td:first-child{font-size:17px}.stack td:first-child::before{content:none}.tx-linha{grid-template-columns:minmax(0,1fr) auto}.tx-linha .d{grid-column:1/-1}}
+</style>
+
+<div class="demo" id="faixa">Demonstração com dados fictícios</div>
+
+<header class="band bar">
+  <h1>Carteira Cripto</h1>
+  <div class="controles">
+    <select id="carteira" aria-label="Carteira" autocomplete="off"></select>
+    <label class="chave"><input type="checkbox" role="switch" id="admin" autocomplete="off">Ver como administrador</label>
+    <!-- Tarefa 6: aqui entra o botão "Nova transação" -->
+    <div class="acoes" id="acoes"></div>
+  </div>
+</header>
+
+<main>
+  <section class="band" style="padding-bottom:0">
+    <div class="ticker" aria-label="Preços de hoje">
+      <span><small class="btc-k">BTC</small><b id="t-btc">—</b><em id="t-btc-usd"></em></span>
+      <span><small>Dólar</small><b id="t-usd">—</b></span>
+    </div>
+    <div class="notes" id="notes" aria-live="polite"></div>
+    <div class="figs">
+      <div><div class="fig-k">Patrimônio hoje</div><div class="fig-v" id="f-pat">—</div><div class="fig-s" id="f-pat-s">&nbsp;</div></div>
+      <div><div class="fig-k">Total aportado</div><div class="fig-v" id="f-apo">—</div><div class="fig-s">depósitos − saques em reais</div></div>
+      <div><div class="fig-k">Lucro</div><div class="fig-v" id="f-luc">—</div><div class="fig-s" id="f-luc-s">&nbsp;</div></div>
+    </div>
+    <div class="revisao" id="revisao" hidden></div>
+    <div class="btc" id="btc" hidden>
+      <div class="btc-q" id="btc-q"></div>
+      <div class="btc-r" id="btc-r"></div>
+      <div class="goal" id="goal" hidden><div id="goal-l"></div><div class="goal-t"><i id="goal-b"></i></div></div>
+    </div>
+    <div class="fees" id="fees"></div>
+  </section>
+
+  <!-- Tarefa 6: aqui entra a fila de revisão do administrador -->
+  <section class="band" id="fila" hidden></section>
+
+  <section class="band">
+    <details id="acc-tab" open><summary>Por moeda</summary><div class="acc scroll" id="tab"></div></details>
+    <details id="acc-pie"><summary>Alocação</summary><div class="acc" id="pie"></div></details>
+    <details id="acc-line"><summary>Patrimônio no tempo</summary><div class="acc">
+      <div class="periods" id="periods"></div><div class="chart" id="chart"></div></div></details>
+  </section>
+
+  <section class="band">
+    <h2 style="font-size:20px;margin:0 0 6px">Últimas transações</h2>
+    <div id="tx"><div class="empty">Carregando a carteira…</div></div>
+    <div class="foot" id="foot"></div>
+  </section>
+</main>
+
+<script type="module" src="./app.js"></script>
+</html>

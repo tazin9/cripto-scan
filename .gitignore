@@ -3,3 +3,6 @@ node_modules/
 
 # Dados pessoais (prints de transações) — nunca versionar
 comprovantes/
+
+# Saída do node app/montar.mjs
+app-gerado/
