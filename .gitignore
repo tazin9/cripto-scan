@@ -6,3 +6,6 @@ comprovantes/
 
 # Saída do node app/montar.mjs
 app-gerado/
+
+# Configuração da instância (gerada por quem instala)
+app/config.js
