@@ -364,6 +364,7 @@ function ligarControles() {
 // Sem await no topo do módulo: telas-envio.js importa este arquivo de volta.
 async function iniciar() {
   ligarControles();
+  $('sem-gravacao').hidden = estado.repo.persistente !== false;
   const carteiras = await estado.repo.carteiras();
   const salva = preferencias.ler('carteira', null);
   estado.carteiraId = (carteiras.find((c) => c.id === salva) ?? carteiras[0])?.id ?? null;

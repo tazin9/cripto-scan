@@ -159,3 +159,64 @@ test('conteúdo inválido no armazenamento volta para a semente', async () => {
     assert.equal((await repo.listar('demo-a')).length, 2, lixo);
   }
 });
+
+// Lê normalmente; com 'cheio' ligado, gravar estoura a cota como o localStorage.
+function armazenamentoComCota() {
+  const falso = armazenamentoFalso();
+  const a = {
+    cheio: false,
+    getItem: falso.getItem,
+    setItem(k, v) {
+      if (a.cheio) throw Object.assign(new Error('cota'), { name: 'QuotaExceededError' });
+      falso.setItem(k, v);
+    },
+  };
+  return a;
+}
+const SEM_ESPACO = { message: 'Sem espaço no navegador: não foi salvo. Tente enviar sem a imagem.' };
+
+test('sem espaço, enviar falha e nada muda', async () => {
+  const armazenamento = armazenamentoComCota();
+  const repo = criarRepositorio({ armazenamento });
+  await repo.enviar(novo('A-1'));
+  const antes = await repo.listar('demo-a');
+  armazenamento.cheio = true;
+  await assert.rejects(repo.enviar(novo('A-2')), SEM_ESPACO);
+  assert.deepEqual(await repo.listar('demo-a'), antes);
+  assert.deepEqual(await criarRepositorio({ armazenamento }).listar('demo-a'), antes);
+  armazenamento.cheio = false;
+  await repo.enviar(novo('A-2')); // o número não ficou ocupado
+  assert.equal((await criarRepositorio({ armazenamento }).listar('demo-a')).length, 4);
+});
+
+test('sem espaço, recusar, aprovar e corrigir falham e o estado não muda', async () => {
+  const armazenamento = armazenamentoComCota();
+  const repo = criarRepositorio({ armazenamento });
+  const r = await repo.enviar(novo('A-1'));
+  armazenamento.cheio = true;
+  await assert.rejects(repo.recusar(r.id, 'ilegível', ADMIN), SEM_ESPACO);
+  await assert.rejects(repo.aprovar(r.id, ADMIN), SEM_ESPACO);
+  await assert.rejects(repo.corrigir(r.id, { obs: 'x' }, ADMIN), SEM_ESPACO);
+  assert.deepEqual((await repo.listar('demo-a')).at(-1), r);
+  assert.deepEqual((await criarRepositorio({ armazenamento }).listar('demo-a')).at(-1), r);
+});
+
+test('armazenamento já cheio na abertura também avisa em vez de fingir que salvou', async () => {
+  const armazenamento = armazenamentoComCota();
+  armazenamento.cheio = true;
+  const repo = criarRepositorio({ armazenamento });
+  assert.equal(repo.persistente, true);
+  await assert.rejects(repo.enviar(novo('A-1')), SEM_ESPACO);
+  assert.equal((await repo.listar('demo-a')).length, 2);
+});
+
+test('sem armazenamento ou bloqueado desde o início: só memória, e o repositório informa', async () => {
+  const falha = () => { throw new Error('bloqueado'); };
+  for (const armazenamento of [null, { getItem: falha, setItem: falha }]) {
+    const repo = criarRepositorio({ armazenamento });
+    assert.equal(repo.persistente, false);
+    const r = await repo.enviar(novo('A-1'));
+    assert.equal((await repo.recusar(r.id, 'ilegível', ADMIN)).estado, 'recusada');
+  }
+  assert.equal(criarRepositorio({ armazenamento: armazenamentoFalso() }).persistente, true);
+});

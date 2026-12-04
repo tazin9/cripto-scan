@@ -104,7 +104,7 @@ const ler = (corpo) => Object.fromEntries([...corpo.querySelectorAll('input:not(
 function mostrarErro(corpo, nome, texto) {
   const alvo = corpo.querySelector(`[data-erro="${nome}"]`) ?? corpo.querySelector('[data-erro="geral"]');
   alvo.textContent = texto;
-  alvo.parentElement.querySelector('input')?.setAttribute('aria-invalid', 'true');
+  alvo.closest('.campo')?.querySelector('input')?.setAttribute('aria-invalid', 'true');
 }
 
 function limparErros(corpo) {
