@@ -1,0 +1,54 @@
+# cripto-scan
+
+Sistema pessoal para acompanhar movimentações de bitcoin e outras criptos compradas na Binance. Os dados ficam numa planilha do Google; um dashboard (página do Claude) lê essa planilha ao vivo e mostra quanto a carteira vale, quanto foi aportado e o lucro.
+
+> Este repositório guarda **só o código e as instruções**. Não tem transações, prints de comprovantes nem dados da planilha. IDs de planilha e de pastas do Drive aparecem como marcadores (`COLE_AQUI_O_ID_DA_PLANILHA`, `<ID_DA_PLANILHA>`, `<ID_PASTA_...>`).
+
+## Como o sistema funciona
+
+```
+Print da Binance ──► Claude (skill backup-comprovante)
+                       ├─► salva o print no Drive: data-base/Comprovantes
+                       └─► grava 1 linha na planilha, aba Transações (com o link do print)
+
+Planilha "Carteira Cripto - Transações" (Google Sheets)
+  ├─ Transações : dados brutos, uma linha por comprovante, sem fórmulas
+  ├─ Listas     : moedas, pares, tipos e contas das listas suspensas
+  └─ Cotações   : só fórmulas GOOGLEFINANCE (preço de hoje + fechamento diário)
+
+Dashboard (artifact do Claude) ──lê ao vivo──► abas Transações e Cotações
+  └─ patrimônio × aportado × lucro, por moeda, alocação, histórico, taxas, meta de BTC
+```
+
+1. **Comprovantes:** cada operação na Binance gera um print. O print é salvo no Drive com nome padronizado (`AAAA-MM-DD_HHMMSS_PAR_TIPO_IDORDEM.png`).
+2. **Planilha:** cada print vira uma linha na aba **Transações**, copiando o comprovante como está (data/hora local, sem converter moeda, sem fórmula). O Nº da ordem é a chave única.
+3. **Cotações:** a aba **Cotações** busca no Google Finance o preço de cada moeda cadastrada em **Listas** e o histórico diário de fechamento. Ela nunca lê a aba Transações.
+4. **Dashboard:** a página lê as duas abas pelo conector Google Sheets do claude.ai, calcula tudo em JavaScript (`engine.js`) e desenha a tela. Nada é gravado de volta na planilha.
+
+## Arquivos
+
+| Arquivo | O que é |
+| --- | --- |
+| `dashboard/index.html` | A página do dashboard (artifact do Claude). Lê a planilha pelo conector Google Sheets (capability `mcp`, ferramenta `get_values`). O ID da planilha fica na constante `SHEET`. |
+| `dashboard/engine.js` | Motor de cálculo, só funções puras: lê números/datas pt_BR, saldos, preço médio, lucro realizado e não realizado, taxas, histórico. |
+| `dashboard/engine.test.mjs` | Testes do motor com dados **fictícios**. Rodar: `node --test dashboard/engine.test.mjs` (Node 18+). |
+| `dashboard/plano-construcao.md` | Plano de construção do dashboard, tarefa a tarefa, incluindo o layout e as fórmulas da aba Cotações. |
+| `docs/CLAUDE.md` | Instruções para o Claude: onde estão as coisas, colunas da planilha e regras de lançamento. |
+| `docs/checklist-lancamentos.md` | Passo a passo para lançar cada tipo de comprovante (trade, depósito, saque, conversão). |
+| `docs/desenho-dashboard.md` | Desenho (spec) aprovado do dashboard: objetivos, fontes de dados, decisões e regras de cálculo. |
+| `skills/backup-comprovante/SKILL.md` | Skill do Claude: ao receber um print, salvar no Drive e lançar a linha na planilha. |
+| `skills/guardar-rascunho-ideas/SKILL.md` | Skill do Claude: guardar ideias deixadas para depois num Google Doc de rascunho. |
+
+## Como usar com a sua planilha
+
+1. Crie a planilha com as abas **Transações** (colunas A–M descritas em `docs/CLAUDE.md`), **Listas** e **Cotações** (layout em `dashboard/plano-construcao.md`, Tarefa 1).
+2. Em `dashboard/index.html`, troque `COLE_AQUI_O_ID_DA_PLANILHA` pelo ID da sua planilha (o trecho entre `/d/` e `/edit` no link).
+3. Publique `index.html` e `engine.js` como artifact no claude.ai com a capability `mcp` liberando `Google Sheets` → `get_values`, e conecte o Google Sheets em claude.ai → Configurações → Conectores.
+4. Nos arquivos de `docs/` e `skills/`, troque os marcadores `<...>` pelos IDs das suas pastas e da sua planilha. As skills sobem em claude.ai → Customize → Skills.
+
+## Regras principais
+
+- Uma linha por comprovante; ordem executada em partes vira uma linha só.
+- Data e hora exatamente como no comprovante (horário local, sem converter fuso).
+- Tipos: Trade, Conversão, Depósito e Saque.
+- Nada de fórmulas na aba Transações.
