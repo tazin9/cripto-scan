@@ -23,6 +23,15 @@ h1{font-size:clamp(26px,4vw,36px);line-height:1.05;letter-spacing:-.02em;margin:
 .chave input{width:20px;height:20px;margin:0;accent-color:var(--btc)}
 .acoes{display:flex;flex-wrap:wrap;gap:8px}
 .acoes:empty{display:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-weight:600;border:0;background:transparent;color:var(--ink);padding:8px 16px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rate{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-size:14px}
+.rate input{font:inherit;font-size:16px;width:7.5em;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.rate input[aria-invalid]{border-color:var(--down)}
+.rate b{color:var(--ink);font-variant-numeric:tabular-nums}
+.rate .erro{flex-basis:100%}
+.rate .erro:empty{display:none}
 .ticker{display:flex;flex-wrap:wrap;gap:6px 32px;align-items:baseline;padding:10px 14px;margin-bottom:12px;border-radius:8px;background:var(--panel);font-variant-numeric:tabular-nums}
 .ticker span{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .ticker small{font-size:13px;font-weight:600;color:var(--mute)}
@@ -115,6 +124,14 @@ h2{font-size:20px;margin:0 0 6px}
 
 <header class="band bar">
   <h1>Carteira Cripto</h1>
+  <div class="rate">
+    <div class="seg" role="group" aria-label="Moeda"><button type="button" id="m-brl" aria-pressed="true">R$</button><button type="button" id="m-usd" aria-pressed="false">US$</button></div>
+    <span>Dólar:</span>
+    <div class="seg" role="group" aria-label="Cotação do dólar"><button type="button" id="r-auto" aria-pressed="true">automática</button><button type="button" id="r-man" aria-pressed="false">minha</button></div>
+    <b id="r-auto-v">—</b>
+    <input id="r-man-v" inputmode="decimal" autocomplete="off" placeholder="ex.: 5,80" aria-label="Minha cotação do dólar" aria-describedby="r-man-erro" hidden>
+    <small class="erro" id="r-man-erro" role="alert"></small>
+  </div>
   <div class="controles">
     <select id="carteira" aria-label="Carteira" autocomplete="off"></select>
     <label class="chave"><input type="checkbox" role="switch" id="admin" autocomplete="off">Ver como administrador</label>
