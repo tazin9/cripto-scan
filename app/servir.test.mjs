@@ -45,6 +45,10 @@ test('serve arquivos com o tipo certo e recusa o resto', async (t) => {
   assert.deepEqual(await pedir('/'), { status: 200, tipo: 'text/html; charset=utf-8', corpo: '<p>oi' });
   assert.equal((await pedir('/app.js')).tipo, 'text/javascript; charset=utf-8');
   assert.equal((await pedir('/nada.js')).status, 404);
+  assert.equal((await pedir('/nada.js', 'HEAD')).status, 404);
+  assert.equal((await pedir('/app.js', 'HEAD')).status, 200);
+  mkdirSync(join(pasta, 'config.js'));
+  assert.equal((await pedir('/config.js', 'HEAD')).status, 404);
   for (const path of ['/../segredo.txt', '/..%2fsegredo.txt', '/..%5csegredo.txt']) {
     const r = await pedir(path);
     assert.notEqual(r.status, 200, path);

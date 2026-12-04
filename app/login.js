@@ -15,13 +15,17 @@ export function modoDaConfig(config) {
   return { url, chave };
 }
 
-export async function carregarModo() {
+// Só um 404 confirmado quer dizer "não existe". Um config.js quebrado ou fora de alcance é erro:
+// cair na demonstração faria alguém lançar de verdade onde nada é salvo.
+export async function carregarModo({ buscar = (...a) => fetch(...a), importar = () => import('./config.js') } = {}) {
   let config;
   try {
-    config = await import('./config.js');
+    const { status, ok } = await buscar(new URL('./config.js', import.meta.url), { method: 'HEAD', cache: 'no-store' });
+    if (status === 404) return null;
+    if (!ok) throw new Error(`HTTP ${status}`);
+    config = await importar();
   } catch (e) {
-    if (e instanceof SyntaxError) throw new Error('config.js com erro de escrita.', { cause: e });
-    return null; // não existe
+    throw new Error('Não consegui carregar o config.js. Confira o arquivo e a internet e tente de novo.', { cause: e });
   }
   return modoDaConfig(config);
 }
@@ -143,12 +147,25 @@ function dialogoDeReentrada(cliente, email, sair) {
     erro,
     elemento('div', { className: 'botoes' }, botao('Sair e descartar', sair)));
   d.setAttribute('aria-label', 'Sua sessão expirou');
-  // Não fecha com Esc: o navegador pode forçar o fechamento, então reabre.
+  const porBaixo = [...document.querySelectorAll('dialog[open]')];
+  const reabrirPorBaixo = () => { for (const outro of porBaixo) if (outro.isConnected && !outro.open) outro.showModal(); };
+  // Não fecha com Esc. Se o navegador forçar o fechamento (dele e do formulário embaixo), reabre os dois.
+  d.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(); });
   d.addEventListener('cancel', (e) => e.preventDefault());
-  d.addEventListener('close', () => { if (d.isConnected) d.showModal(); });
+  d.addEventListener('close', () => {
+    if (!d.isConnected) return;
+    reabrirPorBaixo();
+    d.showModal();
+  });
   document.body.append(d);
   d.showModal();
-  return { avisar: (texto) => { erro.textContent = texto; }, remover: () => { d.remove(); } };
+  return {
+    avisar: (texto) => { erro.textContent = texto; },
+    remover: () => {
+      d.remove();
+      reabrirPorBaixo();
+    },
+  };
 }
 
 // Liga a sessão do Supabase às telas. 'mostrarCarteira(eu, carteiras)' desenha, 'limparCarteira()' apaga tudo
@@ -197,7 +214,7 @@ export function iniciarAcesso({ cliente, repo, mostrarCarteira, limparCarteira, 
       if (minha !== vez) return;
       if (!eu.admin && !carteiras.length) {
         tela('Sem acesso', elemento('p', { textContent: `Sem acesso. Peça ao administrador para liberar ${eu.email}.` }),
-          elemento('div', { className: 'botoes' }, botaoSair()));
+          elemento('div', { className: 'botoes' }, botao('Tentar de novo', () => entrar(email), 'principal'), botaoSair()));
         return;
       }
       mostrarApp(true);

@@ -36,8 +36,10 @@ export function criarServidor(raiz) {
     if (!arquivo) return responder(400, 'Caminho inválido');
     try {
       responder(200, await readFile(arquivo), TIPOS[extname(arquivo)] ?? 'application/octet-stream');
-    } catch {
-      responder(404, 'Não encontrado');
+    } catch (e) {
+      // O site trata 404 do config.js como "demonstração": outras falhas não podem virar 404.
+      if (['ENOENT', 'ENOTDIR', 'EISDIR'].includes(e.code)) responder(404, 'Não encontrado');
+      else responder(500, 'Erro ao ler o arquivo');
     }
   });
 }

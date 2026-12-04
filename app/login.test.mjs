@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modoDaConfig, enderecoDeVolta, mensagemDeLogin, reagirASessao, retornoComFalha, CDN_SUPABASE } from './login.js';
+import { modoDaConfig, carregarModo, enderecoDeVolta, mensagemDeLogin, reagirASessao, retornoComFalha, CDN_SUPABASE } from './login.js';
 
 test('sem configuração, ou vazia, é demonstração', () => {
   for (const config of [null, {}, { SUPABASE_URL: '', SUPABASE_PUBLISHABLE_KEY: '' }]) assert.equal(modoDaConfig(config), null);
@@ -15,6 +15,34 @@ test('configuração completa liga o modo real; pela metade é erro, não demons
 
 test('chave secreta no config.js é recusada', () => {
   assert.throws(() => modoDaConfig({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_secret_ficticia' }), /secreta/);
+});
+
+const COMPLETA = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' };
+const responde = (status) => async () => ({ status, ok: status >= 200 && status < 300 });
+const lanca = (erro) => async () => { throw erro; };
+
+test('config.js: só um 404 confirmado é demonstração', async () => {
+  const pedidos = [];
+  const buscar = async (url, opcoes) => { pedidos.push([String(url).endsWith('/config.js'), opcoes]); return responde(404)(); };
+  assert.equal(await carregarModo({ buscar, importar: lanca(new Error('não devia importar')) }), null);
+  assert.deepEqual(pedidos, [[true, { method: 'HEAD', cache: 'no-store' }]]);
+});
+
+test('config.js presente é lido', async () => {
+  assert.deepEqual(await carregarModo({ buscar: responde(200), importar: async () => COMPLETA }),
+    { url: COMPLETA.SUPABASE_URL, chave: COMPLETA.SUPABASE_PUBLISHABLE_KEY });
+});
+
+test('config.js quebrado ou que não carrega é erro, nunca demonstração', async () => {
+  const casos = [
+    { buscar: responde(200), importar: lanca(new SyntaxError('x')) },
+    { buscar: responde(200), importar: lanca(new TypeError('Failed to fetch dynamically imported module')) },
+    { buscar: responde(200), importar: lanca(new ReferenceError('y')) },
+    { buscar: responde(500), importar: async () => COMPLETA },
+    { buscar: responde(403), importar: async () => COMPLETA },
+    { buscar: lanca(new TypeError('Failed to fetch')), importar: async () => COMPLETA },
+  ];
+  for (const caso of casos) await assert.rejects(carregarModo(caso), /config\.js/);
 });
 
 test('volta do Google: a página atual, sem consulta nem âncora', () => {

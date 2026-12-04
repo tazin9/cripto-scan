@@ -1,6 +1,6 @@
 // Telas "Nova transação", correção e fila de revisão. O que é puro está em formulario.js e regras.js.
 // app.js importa este módulo e é importado de volta: só use o que vem dele dentro das funções.
-import { estado, redesenhar, recarregarCarteiras, esc, descrever, quando, linkDoComprovante } from './app.js';
+import { estado, redesenhar, recarregarCarteiras, geracaoDaTela, esc, descrever, quando, linkDoComprovante } from './app.js';
 import { OPERACOES, camposDe, montarRegistro } from './regras.js';
 import {
   valoresDoRegistro, montarCorrecoes, pendentes, ehPendente, agoraLocal, erroDoArquivo, medidasReduzidas, imagemGuardada, caminhoDeComprovante,
@@ -277,23 +277,28 @@ export function abrirNovoUsuario() {
     <p class="erro" data-erro="geral" role="alert"></p>
     <div class="botoes"><button type="button" class="principal" data-enviar>Cadastrar</button></div>`);
   let encerrado = false;
+  const geracao = geracaoDaTela();
+  const outraSessao = () => geracao !== geracaoDaTela();
   const enviar = () => encerrado || umaVez(corpo, async () => {
+    if (outraSessao()) return;
     limparErros(corpo);
     let carteira;
     try {
       carteira = await estado.repo.cadastrar(ler(corpo));
     } catch (e) {
+      if (outraSessao()) return;
       mostrarErro(corpo, 'geral', e.message);
       // A carteira já existe: repetir criaria outra.
       if (e.carteira) {
         encerrado = true;
         corpo.querySelector('[data-enviar]').remove();
-        recarregarCarteiras(e.carteira.id);
+        recarregarCarteiras(e.carteira.id, geracao);
       }
       return;
     }
+    if (outraSessao()) return;
     fechar();
-    recarregarCarteiras(carteira.id);
+    recarregarCarteiras(carteira.id, geracao);
   });
   corpo.querySelector('[data-enviar]').onclick = enviar;
   corpo.onkeydown = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') enviar(); };

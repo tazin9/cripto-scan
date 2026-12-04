@@ -316,7 +316,9 @@ function apagarNumeros() {
   for (const id of ['f-pat-s', 'f-luc-s']) legenda(id, '');
   for (const id of ['tab', 'pie', 'chart', 'tx', 'fees', 'foot']) $(id).innerHTML = '';
   $('r-auto-v').textContent = '—';
-  $('btc').hidden = $('revisao').hidden = $('fila').hidden = true;
+  for (const id of ['btc-q', 'btc-r', 'goal-l', 'revisao']) $(id).textContent = '';
+  $('goal-b').style.width = '';
+  $('btc').hidden = $('goal').hidden = $('revisao').hidden = $('fila').hidden = true;
 }
 
 export async function redesenhar() {
@@ -450,19 +452,28 @@ function listarCarteiras(carteiras, preferida = preferencias.ler('carteira', nul
   $('carteira').hidden = $('nova').hidden = !carteiras.length;
 }
 
+// Muda a cada limpeza (saída ou troca de conta): o que foi pedido antes não escreve mais na tela.
+let geracao = 0;
+export const geracaoDaTela = () => geracao;
+
 // Depois de um cadastro: relê as carteiras e mostra a nova.
-export async function recarregarCarteiras(preferida) {
+export async function recarregarCarteiras(preferida, minha = geracao) {
+  if (minha !== geracao) return;
+  let carteiras;
   try {
-    listarCarteiras(await estado.repo.carteiras(), preferida);
+    carteiras = await estado.repo.carteiras();
   } catch (e) {
-    notas([`⚠ Não consegui reler as carteiras. ${esc(e?.message)}`]);
+    if (minha === geracao) notas([`⚠ Não consegui reler as carteiras. ${esc(e?.message)}`]);
     return;
   }
+  if (minha !== geracao) return;
+  listarCarteiras(carteiras, preferida);
   await redesenhar();
 }
 
 // Ao sair ou trocar de conta: nada da pessoa anterior fica na página.
 function limparCarteira() {
+  geracao += 1;
   vez += 1;
   for (const d of document.querySelectorAll('#dlg, #ver')) {
     d.close();

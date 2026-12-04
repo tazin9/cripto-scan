@@ -122,6 +122,8 @@ h2{font-size:20px;margin:0 0 6px}
 #portao .dica{margin-top:12px}
 #portao>.erro{margin-top:12px}
 a.link{color:var(--btc);font-weight:600}
+/* Opaco: a carteira de quem estava na tela não fica à mostra atrás da nova entrada. */
+#reentrar::backdrop{background:var(--bg,Canvas)}
 @media(max-width:600px){.pie{grid-template-columns:1fr}.pie svg{max-width:240px;margin:0 auto}.btc{grid-template-columns:1fr}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:400}.stack td:first-child{font-size:17px}.stack td:first-child::before{content:none}.tx-linha{grid-template-columns:minmax(0,1fr) auto}.tx-linha .d{grid-column:1/-1}}
 </style>
 
