@@ -135,7 +135,7 @@ test('histórico do dólar fora do ar usa USDT e avisa', async () => {
 test('histórico do dólar que não alcança o início avisa', async () => {
   const inicio = '2025-01-01';
   const mapa = mapaBtc();
-  mapa[klines('BTCBRL', inicio)] = [vela('2025-01-01', '200000')];
+  mapa[klines('BTCBRL', inicio)] = [vela('2025-01-01', '200000'), vela('2026-01-12', '300000')];
   const { avisos } = await carregar(mapa, ['BTC'], { inicio });
   assert.equal(avisos.length, 1);
   assert.match(avisos[0], /dólar.*09\/01\/2026/i);
@@ -181,4 +181,84 @@ test('o motor avalia a carteira com a cotação devolvida', async () => {
   const v = valuate(pf, cot, { moeda: 'BRL', usdbrl: cot.usdbrl });
   assert.equal(v.patrimonio, 150000);
   assert.equal(v.btc.metaPct, 0.5);
+});
+
+test('par em BRL listado depois do início é completado por USDT', async () => {
+  const mapa = mapaBtc();
+  mapa[klines('BTCBRL')] = [vela('2026-01-12', '300000')];
+  mapa[klines('BTCUSDT')] = [vela('2026-01-10', '50000'), vela('2026-01-11', '51000'), vela('2026-01-12', '52000')];
+  mapa[klines('USDTBRL')] = [vela('2026-01-10', '5'), vela('2026-01-11', '5'), vela('2026-01-12', '5')];
+  const { cot, avisos } = await carregar(mapa, ['BTC']);
+  assert.deepEqual(cot.history.coins.BTC, [250000, 255000, 300000]);
+  assert.equal(priceOn(cot, 'BTC', '2026-01-10'), 250000);
+  assert.deepEqual(avisos, []);
+});
+
+test('começo sem cobertura avisa com a moeda e a data', async () => {
+  const mapa = mapaBtc();
+  mapa[klines('BTCBRL')] = [vela('2026-01-12', '300000')];
+  const { avisos } = await carregar(mapa, ['BTC']);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /BTC.*começa em 12\/01\/2026/);
+});
+
+test('par em BRL que parou é completado por USDT', async () => {
+  const mapa = mapaBtc();
+  mapa[DOLAR_HIST] = [cotacaoDoDia('2026-01-20', '5.70'), cotacaoDoDia('2026-01-10', '5.60')];
+  mapa[klines('BTCBRL')] = [vela('2026-01-10', '290000')];
+  mapa[klines('BTCUSDT')] = [vela('2026-01-10', '50000'), vela('2026-01-20', '52000')];
+  mapa[klines('USDTBRL')] = [vela('2026-01-10', '5'), vela('2026-01-20', '5')];
+  const { cot, avisos } = await carregar(mapa, ['BTC']);
+  assert.deepEqual(cot.history.coins.BTC, [290000, 260000]);
+  assert.deepEqual(avisos, []);
+});
+
+test('fim sem cobertura avisa com a moeda e a data', async () => {
+  const mapa = mapaBtc();
+  mapa[DOLAR_HIST] = [cotacaoDoDia('2026-01-20', '5.70'), cotacaoDoDia('2026-01-10', '5.60')];
+  mapa[klines('BTCBRL')] = [vela('2026-01-10', '290000'), vela('2026-01-11', '295000')];
+  const { avisos } = await carregar(mapa, ['BTC']);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /BTC.*vai até 11\/01\/2026/);
+});
+
+test('USDTBRL que cobre menos que a moeda avisa', async () => {
+  const mapa = mapaBtc();
+  mapa[ticker('ETHUSDT')] = { price: '1600' };
+  mapa[ticker('USDTBRL')] = { price: '5.50' };
+  mapa[klines('ETHUSDT')] = [vela('2026-01-10', '1000'), vela('2026-01-12', '1100')];
+  mapa[klines('USDTBRL')] = [vela('2026-01-12', '5')];
+  const { cot, avisos } = await carregar(mapa, ['ETH']);
+  assert.deepEqual(cot.history.coins.ETH, [null, 5500]);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /ETH.*começa em 12\/01\/2026/);
+});
+
+test('histórico do dólar pelo USDT que começa tarde ou para avisa', async () => {
+  const mapa = mapaBtc();
+  delete mapa[DOLAR_HIST];
+  mapa[klines('USDTBRL')] = [vela('2026-01-11', '5.40')];
+  mapa[klines('BTCBRL')] = [vela('2026-01-10', '290000'), vela('2026-01-25', '300000')];
+  const { avisos } = await carregar(mapa, ['BTC']);
+  assert.ok(avisos.some((a) => /dólar.*começa em 11\/01\/2026/.test(a)));
+  assert.ok(avisos.some((a) => /dólar.*vai até 11\/01\/2026/.test(a)));
+});
+
+test('início em fim de semana usa o dólar do último dia útil anterior', async () => {
+  const mapa = mapaBtc();
+  mapa[DOLAR_HIST] = [cotacaoDoDia('2026-01-12', '5.20'), cotacaoDoDia('2026-01-09', '5.10'), cotacaoDoDia('2026-01-08', '5.00')];
+  mapa[DOLAR_HOJE] = dolarHoje('6');
+  const { cot, avisos } = await carregar(mapa, ['BTC']);
+  assert.equal(cot.history.dates[0], INICIO);
+  assert.deepEqual(cot.history.usdbrl, [5.1, null, 5.2]);
+  assert.equal(priceOn(cot, 'USD', INICIO), 5.1);
+  assert.deepEqual(avisos, []);
+});
+
+test('sem dólar anterior ao início avisa mesmo com poucos dias de diferença', async () => {
+  const mapa = mapaBtc();
+  mapa[DOLAR_HIST] = [cotacaoDoDia('2026-01-12', '5.20')];
+  const { avisos } = await carregar(mapa, ['BTC']);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /dólar.*começa em 12\/01\/2026/);
 });
