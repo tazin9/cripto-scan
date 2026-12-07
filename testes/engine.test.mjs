@@ -120,3 +120,15 @@ test('histórico usa fechamento do dia e repete o anterior se faltar', () => {
   // dia 03: BTC sem fechamento -> usa 329054,4227
   close(h[1].valorBRL, BTC * 329054.4227 + USDT * 5.60, 1e-6);
 });
+
+test('no mesmo horário, o depósito vem antes da compra que ele pagou', () => {
+  const compra = ['C-1', '05/06/2026 17:20:00', '@exemplo', 'Trade', 'BTC/BRL', 'Compra', '', '0,0004', '136', '0', '', '', ''];
+  const deposito = ['D-1', '05/06/2026 17:20:00', '@exemplo', 'Depósito', 'BRL', '', '', '136', '', '0', 'BRL', '', ''];
+  for (const linhas of [[compra, deposito], [deposito, compra]]) {
+    const { txs } = parseTransacoes([HEAD, ...linhas]);
+    assert.deepEqual(txs.map((t) => t.id), ['D-1', 'C-1']);
+    const { holdings } = computePortfolio(txs, parseCotacoes(COT));
+    close(holdings.BTC.custoBRL, 136);
+    close(holdings.BRL.custoBRL, 0);
+  }
+});

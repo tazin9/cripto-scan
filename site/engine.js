@@ -76,7 +76,9 @@ export function parseTransacoes(rows) {
       conta: c(2), preco: parseNum(c(6)), link: c(11), obs: c(12),
     });
   });
-  txs.sort((a, b) => (a.date.ts < b.date.ts ? -1 : a.date.ts > b.date.ts ? 1 : 0));
+  // No mesmo horário, o depósito vem primeiro: a compra que ele pagou precisa achar o saldo e o custo.
+  const depois = (t) => (t.tipo === 'Depósito' ? 0 : 1);
+  txs.sort((a, b) => (a.date.ts < b.date.ts ? -1 : a.date.ts > b.date.ts ? 1 : depois(a) - depois(b)));
   return { txs, invalid };
 }
 
