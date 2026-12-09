@@ -27,6 +27,8 @@ export const estado = { repo: null, carteiraId: null, admin: false, real: false 
 const $ = (id) => document.getElementById(id);
 // Tudo que vem dos registros e dos avisos passa por aqui antes de virar HTML.
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Saldo, quantidade ou valor da carteira. Com o olho fechado, o CSS troca o texto por ••••. Já sai escapado.
+export const sig = (texto) => `<span class="sig"><span>${esc(texto)}</span></span>`;
 
 const preferencias = {
   ler(chave, padrao) {
@@ -79,7 +81,7 @@ function notas(lista) {
 }
 
 function figura(id, texto, classe = '') {
-  $(id).textContent = texto;
+  $(id).innerHTML = sig(texto);
   $(id).className = `fig-v ${classe}`;
 }
 
@@ -102,7 +104,7 @@ function desenhar() {
   $('t-usd').textContent = money(c.usdbrl);
   $('r-auto-v').textContent = c.usdbrl ? `R$ ${nf(4).format(c.usdbrl)}` : '—';
 
-  const msgs = pf.negativos.map((n) => `⚠ Falta lançar algum comprovante: o saldo de <b>${esc(n.moeda)}</b> está em ${esc(qty(n.qtd, n.moeda))}.`);
+  const msgs = pf.negativos.map((n) => `⚠ Falta lançar algum comprovante: o saldo de <b>${esc(n.moeda)}</b> está em ${sig(qty(n.qtd, n.moeda))}.`);
   if (invalidas.length) {
     msgs.push(`⚠ ${invalidas.length} transação(ões) fora dos totais: ${invalidas.map((i) => `${esc(i.id || 'sem nº')} (${esc(i.reason)})`).join('; ')}.`);
   }
@@ -119,7 +121,7 @@ function desenhar() {
 
   desenharBtc(v, c, pronto);
   $('fees').innerHTML = pronto
-    ? `Total pago em taxas: <b>${esc(dinheiro(v.taxas))}</b> · ${esc(nf(2).format((v.taxasPct || 0) * 100))}% do aportado`
+    ? `Total pago em taxas: <b>${sig(dinheiro(v.taxas))}</b> · ${esc(nf(2).format((v.taxasPct || 0) * 100))}% do aportado`
     : '';
   desenharTabela(v, pronto);
   desenharPizza(v, pronto);
@@ -154,11 +156,12 @@ function desenharBtc(v, cot, pronto) {
   const b = v.btc;
   $('btc').hidden = !(b && b.qtd > 0);
   if ($('btc').hidden) return;
-  $('btc-q').innerHTML = `<small>Quantidade · ${esc(nf(0).format(b.sats))} sats</small>${esc(nf(8).format(b.qtd))} BTC`;
+  $('btc-q').innerHTML = `<small>Quantidade · ${sig(nf(0).format(b.sats))} sats</small><span>${sig(nf(8).format(b.qtd))} BTC</span>`;
   $('btc-r').innerHTML = `<span>Preço médio<b>${esc(pronto ? dinheiro(b.precoMedio) : '—')}</b></span><span>Preço hoje<b>${esc(dinheiro(b.preco))}</b></span>`;
   $('goal').hidden = !b.metaPct;
   if (b.metaPct) {
-    $('goal-l').textContent = `Meta ${nf(8).format(cot.metaBtc)} BTC · ${nf(1).format(b.metaPct * 100)}%`;
+    // A meta em BTC junto com o percentual revelaria a quantidade: só o percentual fica à vista.
+    $('goal-l').innerHTML = `Meta ${sig(nf(8).format(cot.metaBtc))} BTC · ${esc(nf(1).format(b.metaPct * 100))}%`;
     $('goal-b').style.width = `${Math.min(100, b.metaPct * 100)}%`;
   }
 }
@@ -168,12 +171,13 @@ function desenharTabela(v, pronto) {
   const celula = (rotulo, texto, classe = '') => `<td data-l="${rotulo}" class="${classe}">${texto}</td>`;
   const linha = (l) => {
     const dep = (texto) => (pronto ? esc(texto) : '—');
+    const depSig = (texto) => (pronto ? sig(texto) : '—');
     const naoRealizado = pronto && l.naoRealizado !== null
-      ? `${esc(comSinal(l.naoRealizado))}<br><small>${esc(pct(l.naoRealizadoPct))}</small>` : '—';
-    return `<tr><td>${esc(l.moeda)}</td>${celula('Qtd', esc(qty(l.qtd, l.moeda)))}${celula('Preço médio', dep(dinheiro(l.precoMedio)))}${
-      celula('Hoje', dep(dinheiro(l.preco)))}${celula('Valor', dep(dinheiro(l.valor)))}${
+      ? `${sig(comSinal(l.naoRealizado))}<br><small>${esc(pct(l.naoRealizadoPct))}</small>` : '—';
+    return `<tr><td>${esc(l.moeda)}</td>${celula('Qtd', sig(qty(l.qtd, l.moeda)))}${celula('Preço médio', dep(dinheiro(l.precoMedio)))}${
+      celula('Hoje', dep(dinheiro(l.preco)))}${celula('Valor', depSig(dinheiro(l.valor)))}${
       celula('Não realizado', naoRealizado, pronto ? cls(l.naoRealizado) : '')}${
-      celula('Realizado', dep(comSinal(l.realizado)), pronto ? cls(l.realizado) : '')}</tr>`;
+      celula('Realizado', depSig(comSinal(l.realizado)), pronto ? cls(l.realizado) : '')}</tr>`;
   };
   $('tab').innerHTML = v.linhas.length
     ? `<table class="stack"><thead><tr><th>Moeda</th><th>Qtd</th><th>Preço médio</th><th>Hoje</th><th>Valor</th><th>Não realizado</th><th>Realizado</th></tr></thead><tbody>${v.linhas.map(linha).join('')}</tbody></table>`
@@ -198,7 +202,7 @@ function desenharPizza(v, pronto) {
     return `<path d="M${p(R, a0)}A${R} ${R} 0 ${grande} 1 ${p(R, a1)}L${p(r, a1)}A${r} ${r} 0 ${grande} 0 ${p(r, a0)}Z" fill="${CORES[i % CORES.length]}"/>`;
   }).join('');
   $('pie').innerHTML = `<div class="pie"><svg viewBox="0 0 240 240" role="img" aria-label="Alocação por moeda">${arcos}</svg><div class="legend">${
-    a.map((x, i) => `<div><i style="background:${CORES[i % CORES.length]}"></i><span>${esc(x.moeda)}</span><span>${esc(dinheiro(x.valor))}</span><span>${esc(nf(1).format(x.pct * 100))}%</span></div>`).join('')}</div></div>`;
+    a.map((x, i) => `<div><i style="background:${CORES[i % CORES.length]}"></i><span>${esc(x.moeda)}</span><span>${sig(dinheiro(x.valor))}</span><span>${esc(nf(1).format(x.pct * 100))}%</span></div>`).join('')}</div></div>`;
 }
 
 const PERIODOS = [['semana', 'Semana', 7], ['mes', 'Mês', 31], ['ano', 'Ano', 366], ['tudo', 'Tudo', 1e9]];
@@ -258,12 +262,14 @@ function desenharGrafico() {
 // ---- lista de transações ----
 const SELOS = { em_revisao: () => 'Em revisão', aguardando_leitura: () => 'Aguardando leitura', recusada: (r) => `Recusada: ${r.motivo ?? ''}` };
 
+// Devolve HTML já escapado: as quantidades vão em sig() para o olho poder ocultá-las.
 export function descrever(r) {
   const [base, cotada = ''] = String(r.par ?? '').split('/');
+  const q = (v, m) => `${sig(qty(v, m))} ${esc(m)}`;
   if (!r.tipo) return 'Comprovante enviado';
-  if (r.tipo === 'Depósito' || r.tipo === 'Saque') return `${r.tipo} de ${qty(r.quantidade, base)} ${base}`;
-  if (r.tipo === 'Conversão') return `Conversão de ${qty(r.total, cotada)} ${cotada} em ${qty(r.quantidade, base)} ${base}`;
-  return `${r.lado} ${qty(r.quantidade, base)} ${base} por ${qty(r.total, cotada)} ${cotada}`;
+  if (r.tipo === 'Depósito' || r.tipo === 'Saque') return `${esc(r.tipo)} de ${q(r.quantidade, base)}`;
+  if (r.tipo === 'Conversão') return `Conversão de ${q(r.total, cotada)} em ${q(r.quantidade, base)}`;
+  return `${esc(r.lado)} ${q(r.quantidade, base)} por ${q(r.total, cotada)}`;
 }
 
 // Data como no comprovante: só rearranja o texto, sem fuso.
@@ -291,7 +297,7 @@ function desenharTransacoes(registros) {
     const selo = Object.hasOwn(SELOS, r.estado) ? `<span class="selo ${esc(r.estado)}">${esc(SELOS[r.estado](r))}</span>` : '';
     const detalhes = [r.numOrdem ? `Nº ${r.numOrdem}` : '', r.obs].filter(Boolean).join(' · ');
     const corrigir = estado.admin || ehPendente(r) ? `<button type="button" class="link" data-corrigir="${esc(r.id)}">Corrigir</button>` : '';
-    return `<div class="tx-linha"><span class="d">${esc(quando(r.dataHora))}</span><span>${esc(descrever(r))}${selo}<small>${esc(detalhes)}</small>${corrigir}</span>${linkDoComprovante(r)}</div>`;
+    return `<div class="tx-linha"><span class="d">${esc(quando(r.dataHora))}</span><span>${descrever(r)}${selo}<small>${esc(detalhes)}</small>${corrigir}</span>${linkDoComprovante(r)}</div>`;
   }).join('') : '<div class="empty">Nenhuma transação lançada.</div>';
 }
 
@@ -404,7 +410,24 @@ function ligarCambio() {
   mostrarCotacaoMinha();
 }
 
+// Olho: esconde saldos e valores da carteira (para mostrar a tela a alguém). Preços de mercado e percentuais continuam.
+function ligarOlho() {
+  const aplicar = (oculto) => {
+    document.documentElement.toggleAttribute('data-oculto', oculto);
+    $('olho').setAttribute('aria-pressed', oculto);
+    $('olho').title = oculto ? 'Mostrar valores' : 'Ocultar valores';
+  };
+  let oculto = preferencias.ler('oculto', false) === true;
+  aplicar(oculto);
+  $('olho').onclick = () => {
+    oculto = !oculto;
+    preferencias.gravar('oculto', oculto);
+    aplicar(oculto);
+  };
+}
+
 function ligarControles() {
+  ligarOlho();
   ligarCambio();
   $('nova').onclick = abrirNovaTransacao;
   $('novo-usuario').onclick = abrirNovoUsuario;

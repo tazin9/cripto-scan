@@ -276,7 +276,7 @@ function item(r) {
   const detalhes = [r.numOrdem ? `Nº ${r.numOrdem}` : '', r.obs].filter(Boolean).join(' · ');
   const el = document.createElement('article');
   el.className = 'item';
-  el.innerHTML = `<div class="item-dados"><div><span class="d">${esc(quando(r.dataHora))}</span> <b>${esc(descrever(r))}</b>
+  el.innerHTML = `<div class="item-dados"><div><span class="d">${esc(quando(r.dataHora))}</span> <b>${descrever(r)}</b>
       <span class="selo ${esc(r.estado)}">${lendo ? 'Aguardando leitura' : 'Em revisão'}</span><small>${esc(detalhes)}</small></div>${amostra(r)}</div>
     <div class="botoes" data-principais><button type="button" class="principal" data-aprovar>Aprovar</button>
       <button type="button" data-corrigir>Corrigir</button><button type="button" data-recusar>Recusar</button></div>
