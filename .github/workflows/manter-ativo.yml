@@ -1,8 +1,9 @@
-# Uma consulta por dia, para reduzir o risco de o projeto gratuito do Supabase ser pausado. Não é garantia.
+# Duas consultas por dia que chegam de fato ao Postgres, para reduzir o risco de o projeto gratuito do Supabase ser pausado. Não é garantia.
 name: Manter o banco ativo
 on:
   schedule:
     - cron: '23 11 * * *'
+    - cron: '23 23 * * *'
   workflow_dispatch:
 permissions: {}
 jobs:
@@ -13,8 +14,13 @@ jobs:
       - env:
           URL: ${{ vars.SUPABASE_URL }}
           KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-        # Sem login a leitura é recusada (401) pelas regras de acesso: é o esperado.
+        # Chama a função manter_ativo (select 1). Só 200 conta: 401 era recusa antes de consultar o banco.
         run: |
-          codigo=$(curl -s -o /dev/null -w '%{http_code}' -m 30 "$URL/rest/v1/carteiras?select=id&limit=1" -H "apikey: $KEY")
-          echo "resposta: $codigo"
-          case "$codigo" in 200|401|403) ;; *) exit 1 ;; esac
+          for tentativa in 1 2 3; do
+            codigo=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -X POST "$URL/rest/v1/rpc/manter_ativo" \
+              -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}' || true)
+            echo "tentativa $tentativa, resposta: $codigo"
+            [ "$codigo" = "200" ] && exit 0
+            sleep 20
+          done
+          exit 1

@@ -12,7 +12,7 @@ Site para acompanhar carteiras de bitcoin e outras criptos. Cada pessoa entra (G
 | `scripts/` | `montar.mjs` gera `site-gerado/` a partir de `site/` (usado pela publicação). |
 | `testes/` | Testes automatizados (`node:test`) do site, dos scripts e da função `usuarios`. |
 | `supabase/` | `migrations/` (tabelas, RLS, balde `comprovantes`), `functions/usuarios/` (Edge Function), `testes/acesso.sql` (testes de acesso em SQL). Veja `supabase/README.md`. |
-| `.github/workflows/` | `pages.yml` testa, monta e publica o site; `manter-ativo.yml` faz a consulta diária ao banco. |
+| `.github/workflows/` | `pages.yml` testa, monta e publica o site; `manter-ativo.yml` chama a função `manter_ativo` duas vezes por dia. |
 
 ## Testar no computador
 
